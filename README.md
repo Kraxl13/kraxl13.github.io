@@ -1,5 +1,7 @@
 # Kraxl ⛰️
 
+👉 **Spielen: https://kraxl13.github.io**
+
 Ein deutsches Quizspiel für Freunde: Jede Frage hat viele richtige Antworten, und je seltener deine Antwort ist, desto höher klettert dein Avatar. 7 Fragen mit 7 Gipfelkreuzen bringen dich bis auf den Everest.
 
 ## So funktioniert es
