@@ -208,8 +208,8 @@ function loginScreen(code) {
   </form>`;
   el.onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
-    if (b.dataset.act === 'back') welcome(code);
-    if (b.dataset.act === 'new') setup(true, code);
+    if (b.dataset.act === 'back') { if (me) home(); else welcome(code); }
+    if (b.dataset.act === 'new') { if (me) secureScreen(); else setup(true, code); }
   };
   $('#loginF', el).onsubmit = async (e) => {
     e.preventDefault();
@@ -383,7 +383,7 @@ function home() {
       </form>
     </div>
     ${isOnline ? '' : '<p class="empty" style="margin:0">Du bist gerade offline. Solo geht trotzdem, Rangliste und Seilschaft brauchen Internet.</p>'}
-    ${isOnline && net.account().anon ? '<div class="empty" style="display:flex;flex-direction:column;gap:10px"><span>Erstelle ein Konto mit Spielername und Passwort, dann kannst du auf jedem Gerät weiterspielen.</span><button class="btn2" data-act="secure">Konto erstellen</button></div>' : ''}
+    ${isOnline && net.account().anon ? '<div class="empty" style="display:flex;flex-direction:column;gap:10px"><span>Erstelle ein Konto mit Spielername und Passwort, dann kannst du auf jedem Gerät weiterspielen.</span><div class="row"><button class="btn2" data-act="secure">Konto erstellen</button><button class="btn2" data-act="login">Anmelden</button></div></div>' : ''}
   </div>${nav('home')}`;
   const sv = $('svg.scene', el);
   const t = td >= 600 ? 4 : td >= 450 ? 3 : td >= 300 ? 2 : td >= 150 ? 1 : 0;
@@ -394,6 +394,7 @@ function home() {
     if (b.dataset.act === 'solo') startSolo();
     if (b.dataset.act === 'create') createGroup();
     if (b.dataset.act === 'secure') secureScreen();
+    if (b.dataset.act === 'login') loginScreen();
   };
   $('#joinF', el).onsubmit = (e) => {
     e.preventDefault(); const c = $('#code', el).value.trim();
@@ -649,15 +650,16 @@ function logbook(p, other = false) {
       ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
       ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
-      ? '<span>Du spielst noch ohne Konto. Mit einem Konto kommst du auf jedem Gerät an deinen Fortschritt.</span><button class="btn2" data-act="secure">Konto erstellen</button>'
+      ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
       : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
   </div>${nav('log')}`;
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
     if (e.target.closest('[data-act="secure"]')) secureScreen();
+    if (e.target.closest('[data-act="login"]')) loginScreen();
     if (e.target.closest('[data-act="logout"]')) {
-      $('#accBox', el).innerHTML = '<span>Wirklich abmelden? Dein Fortschritt bleibt in deinem Konto gespeichert.</span><button class="btn" data-act="logoutYes">Ja, abmelden</button><button class="btn2" data-act="logoutNo">Abbrechen</button>';
+      $('#accBox', el).innerHTML = (net.account().anon ? '<span>Wirklich abmelden? Ohne Konto geht der Fortschritt auf diesem Gerät dabei verloren.</span>' : '<span>Wirklich abmelden? Dein Fortschritt bleibt in deinem Konto gespeichert.</span>') + '<button class="btn" data-act="logoutYes">Ja, abmelden</button><button class="btn2" data-act="logoutNo">Abbrechen</button>';
     }
     if (e.target.closest('[data-act="logoutNo"]')) logbook(me);
     if (e.target.closest('[data-act="logoutYes"]')) {
