@@ -207,3 +207,15 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
 .pk-confetti { position: absolute; inset: 0; pointer-events: none; }
 .pk-confetti i { position: absolute; top: -20px; border-radius: 2px; animation-name: pkFall; animation-timing-function: cubic-bezier(.3,.6,.6,1); animation-fill-mode: both; }
 @keyframes pkFall { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(110vh) rotate(var(--r)) } }
+
+/* Münzen */
+svg.coin { width: 22px; height: 22px; flex: none; display: inline-block; vertical-align: -5px; }
+.coinpill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 8px; border-radius: 22px; border: 0; background: #fff; font: 700 20px 'Barlow Condensed', sans-serif; color: var(--ink); }
+.coingain { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 8px; align-self: center; margin: 10px auto 0; padding: 8px 14px; border-radius: 12px; background: var(--cream); border: 2px solid var(--yellow); color: var(--ink); animation: coinPop .6s .2s cubic-bezier(.3,1.6,.5,1) both; }
+.coingain b { font: 700 22px 'Barlow Condensed', sans-serif; }
+.coingain span { font-size: 14px; color: var(--mute); }
+.coingain svg.coin { width: 28px; height: 28px; animation: coinSpin 1s .4s ease-out both; }
+@keyframes coinPop { from { transform: scale(.4); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes coinSpin { from { transform: rotateY(0) } to { transform: rotateY(720deg) } }
+.coinmini { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-weight: 700; font-size: 14px; color: #9A7200; }
+.coinmini svg.coin { width: 16px; height: 16px; }

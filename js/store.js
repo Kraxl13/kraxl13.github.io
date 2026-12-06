@@ -1,5 +1,5 @@
 // Spielerprofil und Statistik. Wird lokal gespeichert und (wenn online) mit Firebase abgeglichen.
-import { cleanAvatar } from './avatar.js?v=202612062310';
+import { cleanAvatar } from './avatar.js?v=202612062325';
 
 const KEY = 'gq-profile-v1';
 
@@ -15,14 +15,28 @@ export function emptyStats() {
     tiers: [0, 0, 0, 0, 0, 0], perlen: 0,
     best: null, bestGroup: null, today: null,
     streak: 0, bestStreak: 0, lastDay: null,
-    cat: {}, buch: []
+    cat: {}, buch: [],
+    coins: 0, coinsEarned: 0
   };
+}
+
+// Münzen: 2 pro Gipfelkreuz, 1 pro Seilschaft-Sieg
+export const COIN_PERLE = 2, COIN_WIN = 1;
+// Ältere Profile bekommen ihre bisherigen Erfolge einmalig als Startguthaben
+export function ensureCoins(s) {
+  if (typeof s.coins !== 'number' || !isFinite(s.coins)) {
+    s.coins = (+s.perlen || 0) * COIN_PERLE + (+s.wins || 0) * COIN_WIN;
+    s.coinsEarned = s.coins;
+    return true;
+  }
+  if (typeof s.coinsEarned !== 'number') s.coinsEarned = s.coins;
+  return false;
 }
 
 export function loadProfile() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
-    if (p && p.nick) return { ...p, stats: { ...emptyStats(), ...p.stats } };
+    if (p && p.nick) { const st = { ...emptyStats(), coins: undefined, ...p.stats }; ensureCoins(st); return { ...p, stats: st }; }
   } catch (e) { /* kein Speicher */ }
   return null;
 }
@@ -41,7 +55,8 @@ export function newProfile(nick, avatar) {
 export function applyRound(s, items, { mode = 'solo', won = false } = {}) {
   const d = today();
   const pts = items.reduce((x, i) => x + i.p, 0);
-  const news = { record: false, todayBest: false, perlen: 0 };
+  ensureCoins(s);
+  const news = { record: false, todayBest: false, perlen: 0, coins: 0 };
   for (const i of items) {
     s.answers++;
     s.tiers[i.t < 0 ? 5 : i.t]++;
@@ -60,9 +75,11 @@ export function applyRound(s, items, { mode = 'solo', won = false } = {}) {
     if (!s.today || s.today.date !== d || pts > s.today.pts) { news.todayBest = true; s.today = { date: d, pts }; }
   } else {
     s.groupGames++;
-    if (won) s.wins++;
+    if (won) { s.wins++; news.coins += COIN_WIN; }
     if (!s.bestGroup || pts > s.bestGroup.pts) s.bestGroup = entry;
   }
+  news.coins += news.perlen * COIN_PERLE;
+  s.coins += news.coins; s.coinsEarned += news.coins;
   if (s.lastDay !== d) {
     s.streak = s.lastDay === yesterday() ? s.streak + 1 : 1;
     s.lastDay = d;

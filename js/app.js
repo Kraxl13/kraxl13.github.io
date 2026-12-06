@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062310';
-import { buildIndex, match, norm } from './match.js?v=202612062310';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062310';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062310';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062310';
-import * as net from './net.js?v=202612062310';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062325';
+import { buildIndex, match, norm } from './match.js?v=202612062325';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062325';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062325';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062325';
+import * as net from './net.js?v=202612062325';
 
 {
 // ---------- Hilfen ----------
@@ -59,6 +59,9 @@ const ICON = {
   friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.5c2.6.1 4.4 1.8 5 4.6"/></svg>',
   dice: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>'
 };
+const COIN = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#E0A800"/><circle cx="12" cy="12" r="8.6" fill="#F5C400" stroke="#B8860B" stroke-width="1.2"/><path d="M8.2 16.4 L10.6 11 L12 13.4 L13.4 11.2 L15.8 16.4Z" fill="#B8860B"/><path d="M10.6 11 L11.2 9.8 L11.8 11 Z" fill="#fff"/></svg>';
+const coinPill = () => `<button class="coinpill" data-act="coins" aria-label="${fmt(me.stats.coins)} Münzen">${COIN}<b>${fmt(me.stats.coins)}</b></button>`;
+const coinGain = (n, why) => (n > 0 ? `<div class="coingain">${COIN}<b>+${n} ${n === 1 ? 'Münze' : 'Münzen'}</b>${why ? `<span>${why}</span>` : ''}</div>` : '');
 const soundBtn = () => `<button class="icon" data-act="sound" aria-label="${soundOn() ? 'Ton aus' : 'Ton an'}">${soundOn() ? ICON.sound : ICON.mute}</button>`;
 const nav = (on) => `<nav class="nav">
   <button data-go="home" class="${on === 'home' ? 'on' : ''}">${ICON.climb}Klettern</button>
@@ -237,12 +240,13 @@ async function boot() {
   const m = location.hash.match(/^#raum-(\d{4})$/);
   const code = m && m[1];
   if (code) history.replaceState(null, '', location.pathname);
+  if (me && ensureCoins(me.stats)) persist();
   if (!me) { if (isOnline) welcome(code); else offlineScreen(code); }
   else if (code && isOnline) joinGroup(code);
   else if (isOnline && savedRoom()) joinGroup(savedRoom(), true);
   else home();
 }
-const fromRemote = (r) => ({ nick: r.nick, avatar: cleanAvatar(r.avatar), created: r.created || today(), stats: { ...r.stats }, uid: net.myId() });
+const fromRemote = (r) => { const st = { ...r.stats }; ensureCoins(st); return { nick: r.nick, avatar: cleanAvatar(r.avatar), created: r.created || today(), stats: st, uid: net.myId() }; };
 const NAME_RE = /^[A-Za-zÄÖÜäöüß0-9_-]{3,16}$/;
 const nameHint = 'Erlaubt: Buchstaben, Zahlen, _ und -, 3 bis 16 Zeichen.';
 const after = (code) => { if (code && isOnline) joinGroup(code); else home(); };
@@ -466,7 +470,7 @@ function home() {
   const el = $('#s-home');
   el.innerHTML = `
   <div class="sky">
-    <div class="topbar"><div class="sign">${esc(GAME_NAME)}</div>${soundBtn()}</div>
+    <div class="topbar"><div class="sign">${esc(GAME_NAME)}</div><div class="row" style="gap:8px">${coinPill()}${soundBtn()}</div></div>
     <div style="margin-top:-30px">${scene({ labels: false, mh: 300 })}</div>
   </div>
   <div class="pad" style="display:flex;flex-direction:column;gap:14px;flex:1">
@@ -496,6 +500,7 @@ function home() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'solo') startSolo();
     if (b.dataset.act === 'retry') location.reload();
+    if (b.dataset.act === 'coins') toast(`Du hast ${fmt(me.stats.coins)} Münzen. Was man damit kaufen kann, kommt bald!`);
     if (b.dataset.act === 'create') createGroup();
     if (b.dataset.act === 'secure') secureScreen();
     if (b.dataset.act === 'login') loginScreen();
@@ -663,6 +668,7 @@ function reveal(item) {
       <div style="text-align:right"><div class="disp" style="font-size:34px">+${item.p}</div><div class="mute" style="white-space:nowrap">+${fmt(toMeters(item.p))} m</div></div>
     </div>
     ${passed ? `<div class="note">Jetzt auf ${fmt(now)} m: ${esc(passed[0])} überholt!</div>` : ''}
+    ${item.t === 4 ? coinGain(COIN_PERLE, 'für dein Gipfelkreuz') : ''}
     ${reportBox(qid)}
     ${G.crowd && G.crowd.n >= 10 ? `<p class="mute" style="margin:0;font-size:15px">${G.crowd.c === 0 ? 'Diese Antwort hat bei Kraxl noch nie jemand gegeben. Stark! 🎉' : `Diese Antwort kam schon ${G.crowd.c}× bei ${fmt(G.crowd.n)} Antworten auf diese Frage.`}${G.crowd.moved < 0 ? ' Weil sie bei euch so beliebt ist, bringt sie etwas weniger.' : G.crowd.moved > 0 ? ' Weil sie bei euch so selten ist, bringt sie mehr.' : ''}</p>` : ''}
     <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht!' : item.t < 0 ? 'Beim nächsten Mal klappt es!' : 'Hier bist du gelandet:'}</p>${tierLadder(item.t)}</div>
@@ -692,6 +698,7 @@ function endSolo() {
     <h1 style="font-size:34px;margin-top:10px">${pts >= 500 ? 'Fast am Gipfel der Welt!' : pts >= 300 ? 'Starker Aufstieg!' : 'Gut geklettert!'}</h1>
     <div class="big" style="font-size:64px;margin-top:6px">${fmt(m)} m</div>
     <p style="margin:4px 0 0;font-size:18px"><b>${pts} Punkte</b>${passed ? ` · höher als ${esc(passed[0])} (${fmt(passed[1])} m)` : ''}</p>
+    ${coinGain(news.coins, `${news.perlen} ${news.perlen === 1 ? 'Gipfelkreuz' : 'Gipfelkreuze'} · jetzt ${fmt(me.stats.coins)} insgesamt`)}
     <div style="width:110px;height:220px;margin:10px auto 0" id="endAv">${avatarSVG(me.avatar)}</div>
   </div>
   <div class="pad" style="display:flex;flex-direction:column;gap:14px">
@@ -866,6 +873,8 @@ function logbook(p, other = false) {
         <div class="stat"><small>Serie (Rekord ${fmt(s.bestStreak)})</small><b>${liveStreak(s)} ${liveStreak(s) === 1 ? 'Tag' : 'Tage'}</b></div>
         <div class="stat"><small>Seilschaft-Spiele</small><b>${fmt(s.groupGames)}</b></div>
         <div class="stat"><small>Seilschaft-Siege</small><b>${fmt(s.wins)}</b></div>
+        <div class="stat"><small>Münzen</small><b class="row" style="gap:6px">${COIN}${fmt(s.coins)}</b></div>
+        <div class="stat"><small>Münzen insgesamt verdient</small><b>${fmt(s.coinsEarned)}</b></div>
       </div></section>
     <section><h2 style="font-size:26px;margin-bottom:10px">Wo ${mine ? 'deine' : 'die'} Antworten landen</h2>
       ${totalA ? `<div class="bars">${[4, 3, 2, 1, 0, -1].map((t) => { const n = tiers[t < 0 ? 5 : t] || 0, pc = Math.round(n / totalA * 100); return `<div><b style="font-size:15px">${tierOf(t).name}</b><span class="tr"><i style="width:${pc}%;background:${tierOf(t).color}"></i></span><b style="text-align:right">${pc}%</b></div>`; }).join('')}</div>` : '<p class="empty">Noch keine Antworten.</p>'}
@@ -1352,7 +1361,7 @@ function groupReveal(room, qi, isHost, qIds) {
   <div class="pad" style="display:flex;flex-direction:column;gap:8px;flex:1">
     <p class="mute" style="margin:0;font-weight:600;font-size:14px">Seilschaft · Raum ${esc(R.code)} · Frage ${qi + 1} von ${qIds.length}</p>
     <h2 style="font-size:28px">${esc(q ? q.q : '')}</h2>
-    <div class="list">${rows.map((r) => `<div class="${r.id === net.myId() ? 'me' : ''}"><span class="tdot" style="background:${tierOf(r.t).color}"></span><span style="flex:1;min-width:0"><b>${esc(r.nick)}</b><br><span class="mute">${r.a ? esc(r.a) : 'keine Antwort'}</span></span><span style="text-align:right"><b style="font-size:14px">${esc(tierOf(r.t).name)} +${r.pts}</b><br><span class="mute" style="font-size:13px;white-space:nowrap">${fmt(toMeters(r.total))} m gesamt</span></span></div>`).join('')}</div>
+    <div class="list">${rows.map((r) => `<div class="${r.id === net.myId() ? 'me' : ''}"><span class="tdot" style="background:${tierOf(r.t).color}"></span><span style="flex:1;min-width:0"><b>${esc(r.nick)}</b><br><span class="mute">${r.a ? esc(r.a) : 'keine Antwort'}</span></span><span style="text-align:right"><b style="font-size:14px">${esc(tierOf(r.t).name)} +${r.pts}</b>${r.t === 4 ? `<span class="coinmini">${COIN}+${COIN_PERLE}</span>` : ''}<br><span class="mute" style="font-size:13px;white-space:nowrap">${fmt(toMeters(r.total))} m gesamt</span></span></div>`).join('')}</div>
     ${reportBox(qIds[qi])}
     <div id="revBtn" style="margin-top:auto;padding-top:8px"></div>
   </div>`;
@@ -1396,13 +1405,17 @@ function groupEnd(room) {
   if (!R.applied) {
     R.applied = true;
     const items = R.items.filter(Boolean);
-    if (items.length) { applyRound(me.stats, items, { mode: 'group', won }); persist(); }
+    R.news = items.length ? applyRound(me.stats, items, { mode: 'group', won }) : { coins: 0, perlen: 0 };
+    if (items.length) persist();
   }
+  const cn = R.news || { coins: 0, perlen: 0 };
+  const why = [cn.perlen ? `${cn.perlen} ${cn.perlen === 1 ? 'Gipfelkreuz' : 'Gipfelkreuze'}` : '', won ? 'Sieg' : ''].filter(Boolean).join(' + ');
   if (won) sfx.summit();
   const el = $('#s-gend');
   el.innerHTML = `
   <div class="sky pad" style="text-align:center">
     <h1 style="font-size:36px">${won ? 'Ihr steht oben, und du ganz vorne!' : 'Aufstieg geschafft!'}</h1>
+    ${coinGain(cn.coins, why ? `${why} · jetzt ${fmt(me.stats.coins)} insgesamt` : '')}
     <div class="row" style="justify-content:center;align-items:flex-end;gap:10px;margin-top:14px">${ps.slice(0, 3).map((p, i) => `<div style="text-align:center;order:${[1, 0, 2][i]}"><div style="width:${i ? 40 : 54}px;height:${i ? 80 : 108}px;margin:auto">${avatarSVG(p.avatar)}</div><b>${esc(p.nick)}</b><div class="disp" style="background:${['#D7263D', '#5B6878', '#8FA6BA'][i]};color:#fff;width:${i ? 84 : 100}px;height:${[70, 48, 34][i]}px;display:grid;place-items:center;font-size:26px;border-radius:8px 8px 0 0;margin-top:4px">${i + 1}</div></div>`).join('')}</div>
   </div>
   <div class="pad" style="display:flex;flex-direction:column;gap:12px">
