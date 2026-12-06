@@ -173,7 +173,7 @@ async function boot() {
   const m = location.hash.match(/^#raum-(\d{4})$/);
   const code = m && m[1];
   if (code) history.replaceState(null, '', location.pathname);
-  if (!me) { if (isOnline) welcome(code); else setup(true, code); }
+  if (!me) { if (isOnline) welcome(code); else offlineScreen(code); }
   else if (code && isOnline) joinGroup(code);
   else home();
 }
@@ -181,6 +181,32 @@ const fromRemote = (r) => ({ nick: r.nick, avatar: cleanAvatar(r.avatar), create
 const NAME_RE = /^[A-Za-zÄÖÜäöüß0-9_-]{3,16}$/;
 const nameHint = 'Erlaubt: Buchstaben, Zahlen, _ und -, 3 bis 16 Zeichen.';
 const after = (code) => { if (code && isOnline) joinGroup(code); else home(); };
+
+// ---------- Keine Verbindung ----------
+const OFFLINE_HELP = `<ul style="margin:6px 0 0;padding-left:20px">
+  <li>Prüf, ob du Internet hast (WLAN oder mobile Daten).</li>
+  <li>Öffne Kraxl direkt in Chrome oder Safari, nicht im Browser von WhatsApp, Instagram oder TikTok.</li>
+  <li>Schalte Werbeblocker oder Datenschutz-Schutzschilde für diese Seite aus.</li>
+  <li>Im Schul- oder Firmen-WLAN kann Firebase gesperrt sein. Probier es mit mobilen Daten.</li></ul>`;
+function offlineScreen(code) {
+  const el = $('#s-welcome');
+  el.innerHTML = `
+  <div class="sky"><div class="topbar"><div class="sign">${esc(GAME_NAME)}</div></div><div style="margin-top:-30px">${scene({ labels: false, mh: 260 })}</div></div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <h1 style="font-size:32px">Keine Verbindung zum Server</h1>
+    <p style="margin:0">Ohne Verbindung kannst du kein Konto erstellen und dich nicht anmelden. Deine Freunde finden dich dann nicht.</p>
+    <div class="empty" style="color:var(--ink)"><b>Das hilft meistens:</b>${OFFLINE_HELP}</div>
+    <button class="btn" data-act="retry">Nochmal verbinden</button>
+    <button class="btn2" data-act="offline">Trotzdem offline spielen (ohne Konto)</button>
+    <small class="mute">Fehler: ${esc(net.whyOffline() || 'unbekannt')}</small>
+  </div>`;
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'retry') location.reload();
+    if (b.dataset.act === 'offline') setup(true, code);
+  };
+  show('s-welcome');
+}
 
 // ---------- Willkommen, Anmelden, Konto sichern ----------
 function welcome(code) {
@@ -317,6 +343,7 @@ function setup(first, pendingCode) {
       <label for="pw2" style="font-weight:700;font-size:14px">Passwort wiederholen</label>
       <input id="pw2" class="field" type="password" autocomplete="new-password" value="${esc(draft.pw2)}">` : ''}
       ${locked ? '<small class="mute">Der Spielername gehört zu deinem Konto und bleibt gleich.</small>' : ''}
+      ${first && !isOnline ? '<small class="err" style="min-height:0">Offline: Es wird kein Konto erstellt. Das kannst du später nachholen, dein Fortschritt bleibt.</small>' : ''}
       <p class="err" id="nickErr"></p>
     </div>
     <div class="utabs">${EDITOR_TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${t[0]}</button>`).join('')}</div>
@@ -393,7 +420,7 @@ function home() {
         <button class="icon" style="background:var(--ink);color:#fff;border-radius:12px;width:48px;height:48px" aria-label="Raum beitreten">→</button>
       </form>
     </div>
-    ${isOnline ? '' : '<p class="empty" style="margin:0">Du bist gerade offline. Solo geht trotzdem, Rangliste und Seilschaft brauchen Internet.</p>'}
+    ${isOnline ? '' : `<div class="empty offline"><b>⚠️ Du bist offline und hast kein Konto.</b><br>Solo geht trotzdem. Für Konto, Freunde, Rangliste und Seilschaft brauchst du eine Verbindung. Dein Fortschritt bleibt erhalten.${OFFLINE_HELP}<button class="btn" data-act="retry" style="margin-top:10px">Nochmal verbinden</button></div>`}
     ${isOnline && net.account().anon ? '<div class="empty" style="display:flex;flex-direction:column;gap:10px"><span>Erstelle ein Konto mit Spielername und Passwort, dann kannst du auf jedem Gerät weiterspielen.</span><div class="row"><button class="btn2" data-act="secure">Konto erstellen</button><button class="btn2" data-act="login">Anmelden</button></div></div>' : ''}
   </div>${nav('home')}`;
   const sv = $('svg.scene', el);
@@ -403,6 +430,7 @@ function home() {
   el.onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'solo') startSolo();
+    if (b.dataset.act === 'retry') location.reload();
     if (b.dataset.act === 'create') createGroup();
     if (b.dataset.act === 'secure') secureScreen();
     if (b.dataset.act === 'login') loginScreen();
@@ -781,6 +809,7 @@ function logbook(p, other = false) {
       ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
       ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
     ${mine && isOnline ? '<button class="btn2" data-act="reports">Gemeldete Antworten ansehen</button>' : ''}
+    ${mine && !isOnline ? '<section class="empty offline" style="display:flex;flex-direction:column;gap:10px"><span><b>⚠️ Offline:</b> Du spielst ohne Konto. Sobald du verbunden bist, kannst du ein Konto erstellen, dein Fortschritt bleibt.</span><button class="btn2" data-act="retry">Nochmal verbinden</button></section>' : ''}
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
       ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
       : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
@@ -789,6 +818,7 @@ function logbook(p, other = false) {
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
     if (e.target.closest('[data-act="reports"]')) reportsScreen();
+    if (e.target.closest('[data-act="retry"]')) location.reload();
     if (e.target.closest('[data-act="secure"]')) secureScreen();
     if (e.target.closest('[data-act="login"]')) loginScreen();
     if (e.target.closest('[data-act="logout"]')) {

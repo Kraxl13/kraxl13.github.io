@@ -168,3 +168,4 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
 .report small { font-size: 14px; }
 .rchip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 2px solid var(--ink); background: #fff; font-weight: 700; font-size: 15px; }
 .rchip.on { background: #E5F4E8; border-color: #2B7A3A; color: #2B7A3A; }
+.empty.offline { background: var(--cream); color: var(--ink); border: 2px solid var(--yellow); }

@@ -11,6 +11,8 @@ export const online = () => !!uid;
 export const myId = () => uid;
 
 let A = null; // Auth-Modul und -Instanz
+let offlineReason = '';
+export const whyOffline = () => offlineReason;
 
 export async function connect() {
   try {
@@ -23,11 +25,12 @@ export async function connect() {
     A = { m: authM, auth };
     F = { fs: fsM, db: dbM, store: fsM.getFirestore(app), rt: dbM.getDatabase(app) };
     // Gespeicherte Anmeldung abwarten; nur wenn niemand angemeldet ist, anonym starten
-    const user = await withTimeout(new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); }), 8000);
-    uid = user ? user.uid : (await withTimeout(authM.signInAnonymously(auth), 8000)).user.uid;
+    const user = await withTimeout(new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); }), 15000);
+    uid = user ? user.uid : (await withTimeout(authM.signInAnonymously(auth), 15000)).user.uid;
     return true;
   } catch (e) {
-    console.warn('Offline-Modus:', e && e.message);
+    offlineReason = (e && (e.code || e.message)) || 'unbekannt';
+    console.warn('Offline-Modus:', offlineReason);
     uid = null;
     return false;
   }
