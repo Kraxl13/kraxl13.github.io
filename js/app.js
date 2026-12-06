@@ -137,7 +137,7 @@ function walk(actor, t, dx = 0, withSound = true) {
 async function boot() {
   document.title = GAME_NAME; $('#loadName').textContent = GAME_NAME;
   try {
-    const res = await fetch('data/fragen.json');
+    const res = await fetch('data/fragen.json', { cache: 'no-cache' });
     Q = await res.json();
     IDX = Q.map(buildIndex);
   } catch (e) {
