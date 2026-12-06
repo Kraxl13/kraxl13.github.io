@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062325';
-import { buildIndex, match, norm } from './match.js?v=202612062325';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062325';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062325';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062325';
-import * as net from './net.js?v=202612062325';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062328';
+import { buildIndex, match, norm } from './match.js?v=202612062328';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062328';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062328';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062328';
+import * as net from './net.js?v=202612062328';
 
 {
 // ---------- Hilfen ----------
@@ -57,6 +57,7 @@ const ICON = {
   rank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20v-6h5v6M9 20V9h6v11M15 20v-8h5v8"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
   friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.5c2.6.1 4.4 1.8 5 4.6"/></svg>',
+  shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
   dice: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>'
 };
 const COIN = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#E0A800"/><circle cx="12" cy="12" r="8.6" fill="#F5C400" stroke="#B8860B" stroke-width="1.2"/><path d="M8.2 16.4 L10.6 11 L12 13.4 L13.4 11.2 L15.8 16.4Z" fill="#B8860B"/><path d="M10.6 11 L11.2 9.8 L11.8 11 Z" fill="#fff"/></svg>';
@@ -67,13 +68,14 @@ const nav = (on) => `<nav class="nav">
   <button data-go="home" class="${on === 'home' ? 'on' : ''}">${ICON.climb}Klettern</button>
   <button data-go="rank" class="${on === 'rank' ? 'on' : ''}">${ICON.rank}Rangliste</button>
   <button data-go="friends" class="${on === 'friends' ? 'on' : ''}">${ICON.friends}Freunde${badgeHTML()}</button>
+  <button data-go="shop" class="${on === 'shop' ? 'on' : ''}">${ICON.shop}Shop</button>
   <button data-go="log" class="${on === 'log' ? 'on' : ''}">${ICON.book}Logbuch</button></nav>`;
 const badgeHTML = () => (S.inc.length ? `<i class="badge" aria-label="${S.inc.length} neue Anfragen">${S.inc.length}</i>` : '');
 
 // Globale Klicks: Navigation und Ton
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
-  if (go) { const g = go.dataset.go; if (go.dataset.scope) rankScope = +go.dataset.scope; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'friends') friends(); else if (g === 'log') logbook(me); return; }
+  if (go) { const g = go.dataset.go; if (go.dataset.scope) rankScope = +go.dataset.scope; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'friends') friends(); else if (g === 'shop') shop(); else if (g === 'log') logbook(me); return; }
   const rp = e.target.closest('[data-rep]');
   if (rp) { reportClick(rp); return; }
   const fr = e.target.closest('[data-fr]');
@@ -500,7 +502,7 @@ function home() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'solo') startSolo();
     if (b.dataset.act === 'retry') location.reload();
-    if (b.dataset.act === 'coins') toast(`Du hast ${fmt(me.stats.coins)} Münzen. Was man damit kaufen kann, kommt bald!`);
+    if (b.dataset.act === 'coins') shop();
     if (b.dataset.act === 'create') createGroup();
     if (b.dataset.act === 'secure') secureScreen();
     if (b.dataset.act === 'login') loginScreen();
@@ -788,6 +790,36 @@ async function reportsScreen() {
     <p style="margin:0"><b>${total}</b> ${total === 1 ? 'Antwort' : 'Antworten'} bei <b>${qs.length}</b> ${qs.length === 1 ? 'Frage' : 'Fragen'}</p>
     <button class="btn" id="rpCopy">Liste kopieren</button>${html}</div>`;
   $('#rpCopy', el).dataset.text = text;
+}
+
+// ---------- Shop ----------
+// Noch nichts zu kaufen: Kontostand, wie man Münzen verdient, und eine Vorschau.
+const SHOP_SOON = [
+  ['🎩', 'Avatar-Extras', 'Hüte, Helme, Brillen und Ausrüstung für deinen Kletterer'],
+  ['🚩', 'Gipfelfahnen', 'Deine eigene Fahne für den Gipfel-Moment'],
+  ['✨', 'Effekte', 'Besonderes Konfetti und Spuren am Berg'],
+  ['🃏', 'Joker', 'Hilfen für schwierige Fragen']
+];
+function shop() {
+  const s = me.stats;
+  const el = $('#s-shop');
+  el.innerHTML = `
+  <div class="sky pad" style="text-align:center">
+    <h1 style="font-size:36px;text-align:left">Shop</h1>
+    <div class="shopbal">${COIN}<b>${fmt(s.coins)}</b></div>
+    <p class="mute" style="margin:0">${s.coins === 1 ? 'Münze' : 'Münzen'} auf deinem Konto · insgesamt verdient: ${fmt(s.coinsEarned)}</p>
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:18px;flex:1">
+    <section><h2 style="font-size:24px;margin-bottom:8px">So verdienst du Münzen</h2>
+      <div class="list">
+        <div><span style="font-size:24px">🏔️</span><span class="nm">Jedes Gipfelkreuz</span><span class="coinmini" style="font-size:18px">${COIN}+${COIN_PERLE}</span></div>
+        <div><span style="font-size:24px">🏆</span><span class="nm">Seilschaft gewonnen</span><span class="coinmini" style="font-size:18px">${COIN}+${COIN_WIN}</span></div>
+      </div></section>
+    <section><h2 style="font-size:24px;margin-bottom:8px">Bald im Shop</h2>
+      <div class="shopgrid">${SHOP_SOON.map(([e, t, d]) => `<div class="shopitem"><span class="shopico">${e}</span><b>${t}</b><small>${d}</small><span class="soon">Bald</span></div>`).join('')}</div>
+    </section>
+  </div>${nav('shop')}`;
+  show('s-shop');
 }
 
 // ---------- Rangliste ----------

@@ -58,7 +58,7 @@ svg.avatar { display: block; width: 100%; height: 100%; overflow: visible; }
 .stat b { font: 700 24px 'Barlow Condensed', sans-serif; white-space: nowrap; }
 
 /* Navigation unten */
-.nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: #fff; position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0); }
+.nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); background: #fff; position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0); }
 .nav button { position: relative; border: 0; background: none; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 600; color: var(--mute); }
 .nav button.on { color: var(--red); font-weight: 700; }
 .nav svg { width: 24px; height: 24px; }
@@ -219,3 +219,14 @@ svg.coin { width: 22px; height: 22px; flex: none; display: inline-block; vertica
 @keyframes coinSpin { from { transform: rotateY(0) } to { transform: rotateY(720deg) } }
 .coinmini { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-weight: 700; font-size: 14px; color: #9A7200; }
 .coinmini svg.coin { width: 16px; height: 16px; }
+
+/* Shop */
+.shopbal { display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 2px; font: 700 54px/1 'Barlow Condensed', sans-serif; }
+.shopbal svg.coin { width: 48px; height: 48px; }
+.shopgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shopitem { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 14px; background: var(--soft); border: 2px dashed var(--sky2); }
+.shopitem b { font: 700 19px 'Barlow Condensed', sans-serif; }
+.shopitem small { color: var(--mute); font-size: 13px; line-height: 1.3; }
+.shopico { font-size: 30px; line-height: 1; filter: grayscale(.3); }
+.soon { position: absolute; top: 10px; right: 10px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+.nav button { font-size: 12px; }
