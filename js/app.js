@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612070003';
-import { buildIndex, match, norm } from './match.js?v=202612070003';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070003';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612070003';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070003';
-import * as net from './net.js?v=202612070003';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612070015';
+import { buildIndex, match, norm } from './match.js?v=202612070015';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070015';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612070015';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070015';
+import * as net from './net.js?v=202612070015';
 
 {
 // ---------- Hilfen ----------
@@ -243,7 +243,7 @@ async function boot() {
       const remote = await net.loadMe();
       if (remote && remote.nick) {
         const rN = (remote.stats?.answers || 0), lN = (me?.stats?.answers || 0);
-        if (!me || rN >= lN) me = fromRemote(remote);
+        if (!me || rN >= lN) { me = fromRemote(remote); if (typeof (remote.stats || {}).coins !== 'number') persist(); }
         else persist();
         saveProfile(me);
       } else if (me) persist();
