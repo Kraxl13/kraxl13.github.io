@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062255';
-import { buildIndex, match, norm } from './match.js?v=202612062255';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062255';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062255';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062255';
-import * as net from './net.js?v=202612062255';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062301';
+import { buildIndex, match, norm } from './match.js?v=202612062301';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062301';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062301';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062301';
+import * as net from './net.js?v=202612062301';
 
 {
 // ---------- Hilfen ----------
@@ -1229,7 +1229,7 @@ function onRoom(room) {
     if (isHost) hostCheck(room, qi); else backupCheck(room, qi);
     return;
   }
-  if (room.state === 'r') { stopTimer(); if (fresh) groupReveal(room, qi, isHost, qIds); else updateRevealButtons(room, isHost); return; }
+  if (room.state === 'r') { stopTimer(); if (fresh || !$('#s-rev.on')) groupReveal(room, qi, isHost, qIds); else updateRevealButtons(room, isHost); return; }
   if (room.state === 'end' && fresh) groupEnd(room);
 }
 
@@ -1268,10 +1268,13 @@ function groupAnswered(item) {
   net.sendAnswer(R.code, G.i, { a: item.a, t: item.t, p: item.p });
   net.setMyTotal(R.code, total).catch(() => {});
   if (item.t >= 0) sfx.ok(item.t); else sfx.timeout();
-  if (R.room) waitScreen(R.room, G.i);
+  // Firebase meldet die eigene Antwort sofort zurück. Ist die Runde dadurch schon in der Auflösung,
+  // darf der Warte-Bildschirm sie nicht wieder überdecken.
+  if (R && R.room && R.room.state === 'q' && +R.room.qIndex === G.i && $('#s-q.on')) waitScreen(R.room, G.i);
 }
 
 function waitScreen(room, qi) {
+  if (room.state !== 'q') return;
   const ps = playersOf(room), ans = (room.answers && room.answers[qi]) || {};
   const done = ps.filter((p) => ans[p.id]).length;
   const el = $('#s-wait');
@@ -1286,7 +1289,7 @@ function waitScreen(room, qi) {
   $$('#s-wait svg.avatar').forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
   el.onclick = (e) => {
     if (e.target.closest('[data-act="leave"]')) leaveGroup();
-    if (e.target.closest('[data-act="force"]') && R && R.room && R.room.state === 'q') advance({ state: 'r' });
+    if (e.target.closest('[data-act="force"]') && R && R.room) { if (R.room.state === 'q') advance({ state: 'r' }); else onRoom(R.room); }
   };
   if (!$('#s-wait').classList.contains('on')) { stopTimer(); show('s-wait'); }
 }
