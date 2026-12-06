@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062301';
-import { buildIndex, match, norm } from './match.js?v=202612062301';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062301';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062301';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062301';
-import * as net from './net.js?v=202612062301';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062308';
+import { buildIndex, match, norm } from './match.js?v=202612062308';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062308';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062308';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062308';
+import * as net from './net.js?v=202612062308';
 
 {
 // ---------- Hilfen ----------

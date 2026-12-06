@@ -12,7 +12,8 @@ Reh, Rothirsch|Hirsch, Damhirsch, Sikahirsch, Wildschwein, Fuchs|Rotfuchs, Dachs
 
 add("Nenne eine Katzenrasse.", """
 Perser|Perserkatze, Maine Coon, Siam|Siamkatze, Britisch Kurzhaar|Britisch Kurzhaar-Katze|BKH, Britisch Langhaar, Bengal|Bengalkatze, Ragdoll, Sphynx|Nacktkatze, Norwegische Waldkatze, Sibirische Katze, Heilige Birma|Birma, Kartäuser, Russisch Blau, Abessinier, Somali, Scottish Fold, Scottish Straight, Highland Fold, Devon Rex, Cornish Rex, Selkirk Rex, LaPerm, German Rex, Exotic Shorthair|Exotisch Kurzhaar, Orientalisch Kurzhaar, Orientalisch Langhaar, Balinese, Burma|Burmakatze, Burmilla, Tonkanese, Havana, Bombay, Ocicat, Savannah, Chausie, Toyger, Serengeti, Egyptian Mau|Ägyptische Mau, Türkisch Angora|Angora, Türkisch Van|Van-Katze, Manx, Cymric, Japanese Bobtail, Kurilean Bobtail, American Bobtail, Pixie-Bob, American Shorthair|Amerikanisch Kurzhaar, American Curl, American Wirehair, Snowshoe, Singapura, Korat, Thai, Neva Masquerade, Munchkin, Lykoi, Peterbald, Donskoy|Don Sphynx, Elf, Bambino, Nebelung, Chartreux, Europäisch Kurzhaar|EKH, Hauskatze|Europäische Hauskatze, Bauernhofkatze, Mischling, Ragamuffin, Himalaya|Colourpoint, Khao Manee, Sokoke, Australian Mist, Mekong Bobtail, Kanaani, Arabian Mau, Aegean, Tiffanie, Asian, York Chocolate, Napoleon|Minuet
-~katze@3
+Hauskatze|Kurzhaarkatze|Kurzhaar|Europäische Kurzhaar|Europäisch Kurzhaar
+!Langhaarkatze|Langhaar=Das beschreibt nur das Fell und ist keine eigene Rasse. !Straßenkatze|Babykatze|Katze|Kätzchen|Kater|Wildkatze|Streunerkatze=Das ist keine Katzenrasse.
 """)
 
 add("Nenne eine Pferderasse.", """

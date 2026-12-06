@@ -48,6 +48,8 @@ const SYN = [
   ['abwischen', 'wischen', 'sauberwischen'],
   ['kochen', 'machen', 'zubereiten']
 ];
+// Beschreibende Vorsilben machen aus einem Wort keine neue Art: „Babyvogel“ ist kein seltener Vogel
+const GENERIC = /^(baby|klein|kleine|gross|grosse|mini|riesen|mega|super|jung|mama|papa|mutter|vater|kinder|strassen|dick|duenn|suess|lieb|boese|cool|toll|kurzhaar|langhaar|normal|standard|irgend|beliebig)$/;
 const ARTICLE = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|the)\s+/i;
 
 // Alle Schreibweisen, unter denen eine Eingabe gesucht wird
@@ -77,7 +79,7 @@ export function match(idx, input) {
   if (fz) return fz;
   // Muster: z. B. „<irgendwas> putzen“ ist immer eine Aufgabe im Haushalt
   if (idx.pat) for (const v of vs) for (const verb of idx.pat.v) {
-    if (v.endsWith(verb) && v.length - verb.length >= 4) {
+    if (v.endsWith(verb) && v.length - verb.length >= 4 && !GENERIC.test(v.slice(0, -verb.length))) {
       const name = String(input).trim().replace(ARTICLE, '').replace(/\s+/g, ' ');
       return { entry: { name: name.charAt(0).toUpperCase() + name.slice(1), tier: idx.pat.t, pat: true } };
     }
