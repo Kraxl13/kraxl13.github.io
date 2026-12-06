@@ -3,9 +3,11 @@ mit deutschen Worthäufigkeiten (wordfreq) und schreibt das Ergebnis fürs Spiel
 import json, re, sys, unicodedata
 from wordfreq import zipf_frequency
 
+import glob, importlib
 sys.path.insert(0, '.')
-from fragen_a import Q as QA
-from fragen_b import Q as QB
+ALL = []
+for f in sorted(glob.glob('fragen_*.py')):
+    ALL += importlib.import_module(f[:-3]).Q
 
 def norm(s):
     s = s.lower().replace('ä', 'ae').replace('ö', 'oe').replace('ü', 'ue').replace('ß', 'ss')
@@ -17,9 +19,9 @@ def wf_tier(p):
     return 0 if p < 0.07 else 1 if p < 0.22 else 2 if p < 0.5 else 3 if p < 0.82 else 4
 
 out, report = [], []
-for qi, item in enumerate(QA + QB):
+for qi, item in enumerate(ALL):
     entries, rejects, seen = [], [], set()
-    for raw in [x.strip() for x in re.split(r',\s*(?![^()]*\))', item['a'].strip()) if x.strip()]:
+    for raw in [x.strip() for x in re.split(r'[,\n]\s*(?![^()]*\))', item['a'].strip()) if x.strip()]:
         if raw.startswith('!'):
             names, why = raw[1:].split('=', 1)
             rejects.append({'k': [norm(n) for n in names.split('|')], 'why': why.strip()})
