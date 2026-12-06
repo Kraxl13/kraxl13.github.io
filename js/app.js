@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062340';
-import { buildIndex, match, norm } from './match.js?v=202612062340';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612062340';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062340';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062340';
-import * as net from './net.js?v=202612062340';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062351';
+import { buildIndex, match, norm } from './match.js?v=202612062351';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612062351';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062351';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062351';
+import * as net from './net.js?v=202612062351';
 
 {
 // ---------- Hilfen ----------
@@ -932,7 +932,7 @@ function logbook(p, other = false) {
     ${other && isOnline && p.id && p.id !== net.myId() ? `<div id="frBox" data-for="${esc(p.id)}" data-nick="${esc(p.nick)}">${friendBox(p.id, p.nick)}</div>` : ''}
     ${best ? `<section class="card"><div class="hd"><small>${mine ? 'Deine' : 'Die'} beste Runde aller Zeiten</small>
       <div class="row" style="align-items:baseline;gap:12px"><span class="disp" style="font-size:38px">${best.pts} Punkte</span><span style="font-weight:600;font-size:18px;white-space:nowrap">${fmt(toMeters(best.pts))} m</span></div>
-      <div style="font-size:14px;color:#D9EEFB">${esc(dstr(best.date))} · Solo</div></div>
+      <div style="font-size:14px;color:#D9EEFB">${esc(dstr(best.date))} · ${best.mode === 'group' ? 'Seilschaft' : 'Solo'}</div></div>
       <div class="rec">${(best.items || []).map((i, k) => `<div><span class="mute" style="font-weight:700;font-size:14px">${k + 1}</span><span><span class="mute" style="font-size:14px">${esc(i.q)}</span><br><b>${i.a ? esc(i.a) : '–'}</b></span><span style="text-align:right"><b style="font-size:13px">${esc(tierOf(i.t).name)}</b><br><b>+${+i.p || 0}</b></span></div>`).join('')}</div></section>`
       : `<p class="empty">${mine ? 'Spiel deine erste Solo-Runde, dann steht hier deine Rekordrunde.' : 'Noch keine Solo-Runde gespielt.'}</p>`}
     <section><h2 style="font-size:26px;margin-bottom:10px">Statistik</h2>
@@ -1475,15 +1475,16 @@ function groupEnd(room) {
   if (!R.applied) {
     R.applied = true;
     const items = R.items.filter(Boolean);
-    R.news = items.length ? applyRound(me.stats, items, { mode: 'group', won }) : { coins: 0, perlen: 0 };
+    R.news = items.length ? applyRound(me.stats, items, { mode: 'group', won }) : { coins: 0, perlen: 0, record: false };
     if (items.length) persist();
   }
   const cn = R.news || { coins: 0, perlen: 0 };
   const why = [cn.perlen ? `${cn.perlen} ${cn.perlen === 1 ? 'Gipfelkreuz' : 'Gipfelkreuze'}` : '', won ? 'Sieg' : ''].filter(Boolean).join(' + ');
-  if (won) sfx.summit();
+  if (won || cn.record) sfx.summit();
   const el = $('#s-gend');
   el.innerHTML = `
   <div class="sky pad" style="text-align:center">
+    ${cn.record ? '<div class="sign confetti" style="font-size:24px">Neuer Rekord!</div>' : ''}
     <h1 style="font-size:36px">${won ? 'Ihr steht oben, und du ganz vorne!' : 'Aufstieg geschafft!'}</h1>
     ${coinGain(cn.coins, why ? `${why} · jetzt ${fmt(me.stats.coins)} insgesamt` : '')}
     <div class="row" style="justify-content:center;align-items:flex-end;gap:10px;margin-top:14px">${ps.slice(0, 3).map((p, i) => `<div style="text-align:center;order:${[1, 0, 2][i]}"><div style="width:${i ? 40 : 54}px;height:${i ? 80 : 108}px;margin:auto">${avatarSVG(p.avatar)}</div><b>${esc(p.nick)}</b><div class="disp" style="background:${['#D7263D', '#5B6878', '#8FA6BA'][i]};color:#fff;width:${i ? 84 : 100}px;height:${[70, 48, 34][i]}px;display:grid;place-items:center;font-size:26px;border-radius:8px 8px 0 0;margin-top:4px">${i + 1}</div></div>`).join('')}</div>

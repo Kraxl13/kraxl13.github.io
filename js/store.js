@@ -1,5 +1,5 @@
 // Spielerprofil und Statistik. Wird lokal gespeichert und (wenn online) mit Firebase abgeglichen.
-import { cleanAvatar } from './avatar.js?v=202612062340';
+import { cleanAvatar } from './avatar.js?v=202612062351';
 
 const KEY = 'gq-profile-v1';
 
@@ -24,6 +24,12 @@ export function emptyStats() {
 export const COIN_PERLE = 2, COIN_WIN = 1;
 // Ältere Profile bekommen ihre bisherigen Erfolge einmalig als Startguthaben
 export function ensureCoins(s) {
+  // Seilschaft-Runden zählen auch für den Allzeit-Rekord (rückwirkend)
+  let rec = false;
+  if (s.bestGroup && +s.bestGroup.pts > 0 && (!s.best || +s.bestGroup.pts > +s.best.pts)) { s.best = { ...s.bestGroup, mode: 'group' }; rec = true; }
+  return migrateCoins(s) || rec;
+}
+function migrateCoins(s) {
   if (typeof s.coins !== 'number' || !isFinite(s.coins)) {
     s.coins = (+s.perlen || 0) * COIN_PERLE + (+s.wins || 0) * COIN_WIN;
     s.coinsEarned = s.coins;
@@ -68,10 +74,11 @@ export function applyRound(s, items, { mode = 'solo', won = false } = {}) {
     c.n++; c.sum += i.p;
   }
   s.buch = s.buch.slice(0, 100);
-  const entry = { pts, date: d, items: items.map((i) => ({ q: i.q, a: i.a, t: i.t, p: i.p })) };
+  const entry = { pts, date: d, mode, items: items.map((i) => ({ q: i.q, a: i.a, t: i.t, p: i.p })) };
+  // Allzeit-Rekord: Solo und Seilschaft zählen gleich
+  if (!s.best || pts > s.best.pts) { news.record = !!s.best; s.best = entry; }
   if (mode === 'solo') {
     s.rounds++; s.sumPts += pts;
-    if (!s.best || pts > s.best.pts) { news.record = !!s.best; s.best = entry; }
     if (!s.today || s.today.date !== d || pts > s.today.pts) { news.todayBest = true; s.today = { date: d, pts }; }
   } else {
     s.groupGames++;
