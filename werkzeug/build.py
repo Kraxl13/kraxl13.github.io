@@ -21,7 +21,7 @@ def wf_tier(p):
 out, report = [], []
 for qi, item in enumerate(ALL):
     entries, rejects, seen = [], [], set()
-    for raw in [x.strip() for x in re.split(r'[,\n]\s*(?![^()]*\))', item['a'].strip()) if x.strip()]:
+    for raw in [x.strip() for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', item['a'].strip()) if x.strip()]:
         if raw.startswith('!'):
             names, why = raw[1:].split('=', 1)
             rejects.append({'k': [norm(n) for n in names.split('|')], 'why': why.strip()})
