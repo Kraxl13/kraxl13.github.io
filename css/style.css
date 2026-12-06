@@ -169,3 +169,41 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
 .rchip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 2px solid var(--ink); background: #fff; font-weight: 700; font-size: 15px; }
 .rchip.on { background: #E5F4E8; border-color: #2B7A3A; color: #2B7A3A; }
 .empty.offline { background: var(--cream); color: var(--ink); border: 2px solid var(--yellow); }
+
+/* Gipfel-Moment */
+#peak { position: fixed; inset: 0; z-index: 80; display: none; background: radial-gradient(120% 80% at 50% 25%, #2B5C8A 0%, #13263B 55%, #0A1522 100%); color: #fff; overflow: hidden; cursor: pointer; }
+#peak.gold { background: radial-gradient(120% 80% at 50% 25%, #B8860B 0%, #5A3A0A 50%, #1E1405 100%); }
+#peak.on, #peak.off { display: block; }
+#peak.on { animation: pkFade .3s ease-out both; }
+#peak.off { animation: pkFade .3s ease-in reverse both; }
+@keyframes pkFade { from { opacity: 0 } to { opacity: 1 } }
+.pk-in { position: relative; max-width: 480px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
+.pk-scene { width: 100%; flex: 1 1 auto; min-height: 0; max-height: 58vh; display: block; }
+.pk-rays { animation: pkSpin 30s linear infinite; }
+@keyframes pkSpin { to { transform: rotate(360deg) } }
+.pk-sun { animation: pkPulse 2.4s ease-in-out infinite; transform-origin: 195px 150px; }
+@keyframes pkPulse { 50% { transform: scale(1.08) } }
+.pk-mtn { animation: pkRise .9s cubic-bezier(.2,.9,.3,1.1) both; }
+@keyframes pkRise { from { transform: translateY(300px) } to { transform: none } }
+.pk-av { animation: pkPop .5s .85s cubic-bezier(.3,1.6,.5,1) both; transform-origin: 184px 150px; }
+@keyframes pkPop { from { transform: scale(0) translateY(30px); opacity: 0 } to { transform: none; opacity: 1 } }
+.pk-flag { animation: pkFlag .5s 1.15s ease-out both; transform-origin: 209px 146px; }
+@keyframes pkFlag { from { transform: scaleY(0) } to { transform: none } }
+.pk-cloth { animation: pkWave .9s 1.6s ease-in-out infinite alternate; transform-origin: 210px 95px; }
+@keyframes pkWave { from { transform: skewY(0) scaleX(1) } to { transform: skewY(-6deg) scaleX(.92) } }
+.pk-text { text-align: center; padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0)); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pk-badge { background: var(--yellow); color: var(--ink); font: 700 18px 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 4px 14px; border-radius: 4px; animation: pkPop .45s .5s both; }
+.pk-name { font: 700 clamp(44px, 13vw, 72px)/1 'Barlow Condensed', sans-serif; text-shadow: 0 4px 24px #0008; animation: pkZoom .6s .95s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes pkZoom { from { transform: scale(2.4); opacity: 0; letter-spacing: .3em } to { transform: none; opacity: 1 } }
+.pk-m { font: 700 28px 'Barlow Condensed', sans-serif; color: var(--yellow); animation: pkPop .4s 1.25s both; }
+#peak.gold .pk-m { color: #FFE27A; }
+.pk-fact { margin: 4px 0 10px; color: #D9EEFB; animation: pkPop .4s 1.45s both; }
+.pk-fact span { font-size: 15px; opacity: .85; }
+.pk-btn { max-width: 300px; animation: pkPop .4s 1.8s both; }
+.pk-stamp { position: absolute; top: 30%; left: 6%; border: 4px solid #D7263D; color: #D7263D; background: #fff; font: 700 22px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: .12em; padding: 4px 12px; border-radius: 6px; transform: rotate(-14deg); animation: pkStamp .35s 1.55s cubic-bezier(.3,1.5,.6,1) both; box-shadow: 0 6px 18px #0006; }
+@keyframes pkStamp { from { transform: rotate(-14deg) scale(3.5); opacity: 0 } to { transform: rotate(-14deg) scale(1); opacity: 1 } }
+#peak.on .pk-in { animation: pkShake .4s 1.85s; }
+@keyframes pkShake { 20% { transform: translate(-6px, 3px) } 40% { transform: translate(5px, -4px) } 60% { transform: translate(-3px, 2px) } 80% { transform: translate(2px, -1px) } }
+.pk-confetti { position: absolute; inset: 0; pointer-events: none; }
+.pk-confetti i { position: absolute; top: -20px; border-radius: 2px; animation-name: pkFall; animation-timing-function: cubic-bezier(.3,.6,.6,1); animation-fill-mode: both; }
+@keyframes pkFall { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(110vh) rotate(var(--r)) } }

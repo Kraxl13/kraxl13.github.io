@@ -25,8 +25,11 @@ export const TIERS = [
 // Punkte -> Höhenmeter: 700 Punkte (7 x Gipfelkreuz) = Everest
 export const toMeters = (pts) => Math.round(pts * EVEREST / (ROUND_QUESTIONS * 100));
 export const MOUNTAINS = [
-  ['Brocken', 1141], ['Feldberg', 1493], ['Zugspitze', 2962], ['Großglockner', 3798],
-  ['Matterhorn', 4478], ['Mont Blanc', 4806], ['Kilimandscharo', 5895], ['Denali', 6190],
-  ['Aconcagua', 6961], ['K2', 8611], ['Everest', 8849]
+  ['Brocken', 1141, 'Der höchste Berg im Harz'], ['Feldberg', 1493, 'Der höchste Berg im Schwarzwald'],
+  ['Zugspitze', 2962, 'Deutschlands höchster Berg'], ['Großglockner', 3798, 'Österreichs höchster Berg'],
+  ['Matterhorn', 4478, 'Der berühmteste Berg der Alpen'], ['Mont Blanc', 4806, 'Der höchste Berg der Alpen'],
+  ['Kilimandscharo', 5895, 'Der höchste Berg Afrikas'], ['Denali', 6190, 'Der höchste Berg Nordamerikas'],
+  ['Aconcagua', 6961, 'Der höchste Berg Südamerikas'], ['K2', 8611, 'Der zweithöchste Berg der Welt'],
+  ['Everest', 8849, 'Der höchste Berg der Welt!']
 ];
-export const VERSION = '202612062251';
+export const VERSION = '202612062255';

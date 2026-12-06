@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062251';
-import { buildIndex, match, norm } from './match.js?v=202612062251';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062251';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062251';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062251';
-import * as net from './net.js?v=202612062251';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062255';
+import { buildIndex, match, norm } from './match.js?v=202612062255';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062255';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062255';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062255';
+import * as net from './net.js?v=202612062255';
 
 {
 // ---------- Hilfen ----------
@@ -25,6 +25,7 @@ let G = null;           // laufende Runde
 let timer = 0;
 
 function show(id) {
+  if (!$('#' + id).classList.contains('on')) closePeak();
   $$('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
   window.scrollTo(0, 0);
   renderInvite();
@@ -141,6 +142,69 @@ function walk(actor, t, dx = 0, withSound = true) {
     };
     requestAnimationFrame(frame);
   });
+}
+
+// ---------- Gipfel-Moment: ein Berg wurde überholt ----------
+let peakT = 0, peakDone = null;
+function closePeak() {
+  const el = $('#peak'); if (!el || !el.classList.contains('on')) return;
+  clearTimeout(peakT); el.classList.remove('on'); el.classList.add('off');
+  setTimeout(() => { el.classList.remove('off'); el.innerHTML = ''; }, 350);
+  if (peakDone) { const d = peakDone; peakDone = null; d(); }
+}
+function celebrate(mountain, meters) {
+  const [name, height, fact] = mountain;
+  const top = name === 'Everest';
+  let el = $('#peak');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'peak'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    document.body.appendChild(el);
+    el.onclick = () => closePeak();
+  }
+  // Schneehöhe wächst mit der Berghöhe
+  const snow = Math.min(0.62, 0.18 + height / 8849 * 0.44);
+  const sy = (y) => 150 + (430 - 150) * y;
+  const snowY = sy(snow);
+  const colors = ['#F5C400', '#D7263D', '#3B8FC4', '#7DB861', '#fff', '#F39C12'];
+  const confetti = reduced ? '' : Array.from({ length: 70 }, (_, i) => {
+    const x = Math.random() * 100, d = 1.6 + Math.random() * 1.6, del = 1.3 + Math.random() * 0.9, r = Math.random() * 720 - 360, w = 6 + Math.random() * 6;
+    return `<i style="left:${x}%;width:${w}px;height:${w * 0.45}px;background:${colors[i % colors.length]};animation-duration:${d}s;animation-delay:${del}s;--r:${r}deg"></i>`;
+  }).join('');
+  el.className = top ? 'gold' : '';
+  el.innerHTML = `
+  <div class="pk-in">
+    <svg class="pk-scene" viewBox="0 0 390 430" aria-hidden="true">
+      <defs>
+        <radialGradient id="pkSun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${top ? '#FFF2B0' : '#FFE9A8'}"/><stop offset="1" stop-color="${top ? '#F5C400' : '#FFB347'}" stop-opacity="0"/></radialGradient>
+        <linearGradient id="pkRock" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6B7888"/><stop offset="1" stop-color="#2E3A48"/></linearGradient>
+      </defs>
+      <g class="pk-rays" style="transform-origin:195px 150px">${Array.from({ length: 16 }, (_, i) => `<path d="M195 150 L${195 + Math.cos(i / 16 * 6.283 - 0.08) * 420} ${150 + Math.sin(i / 16 * 6.283 - 0.08) * 420} L${195 + Math.cos(i / 16 * 6.283 + 0.08) * 420} ${150 + Math.sin(i / 16 * 6.283 + 0.08) * 420}Z" fill="#fff" opacity=".07"/>`).join('')}</g>
+      <circle cx="195" cy="150" r="140" fill="url(#pkSun)" class="pk-sun"/>
+      <g class="pk-mtn">
+        <path d="M-10 430 L90 300 L130 330 L195 150 L262 290 L300 260 L400 430Z" fill="url(#pkRock)"/>
+        <path d="M195 150 L262 290 L300 260 L400 430 L250 430 L215 260Z" fill="#000" opacity=".22"/>
+        <path d="M195 150 L${195 - (snowY - 150) * 0.36} ${snowY} L${195 - (snowY - 150) * 0.2} ${snowY - 14} L${195 - (snowY - 150) * 0.05} ${snowY + 4} L${195 + (snowY - 150) * 0.12} ${snowY - 12} L${195 + (snowY - 150) * 0.24} ${snowY + 2} L${195 + (snowY - 150) * 0.37} ${snowY - 6}Z" fill="#fff"/>
+      </g>
+      <g class="pk-flag"><path d="M209 146 V84" stroke="#13263B" stroke-width="3" stroke-linecap="round"/><path class="pk-cloth" d="M210 86 Q232 80 254 88 Q240 96 254 106 Q232 98 210 104Z" fill="${top ? '#F5C400' : '#D7263D'}"/></g>
+      <g class="pk-av"><svg x="168" y="86" width="32" height="64" viewBox="0 0 120 240" overflow="visible">${avatarInner(me.avatar)}</svg></g>
+    </svg>
+    <div class="pk-text">
+      <div class="pk-badge">${top ? 'Gipfel der Welt!' : 'Gipfel überholt!'}</div>
+      <div class="pk-name">${esc(name)}</div>
+      <div class="pk-m">${fmt(height)} m</div>
+      <p class="pk-fact">${esc(fact || '')}<br><span>Du bist jetzt auf <b>${fmt(meters)} m</b></span></p>
+      <button class="btn pk-btn" type="button">Weiter klettern</button>
+    </div>
+    <div class="pk-stamp">bezwungen</div>
+    <div class="pk-confetti">${confetti}</div>
+  </div>`;
+  pose($('.pk-av', el), 0, 155, -155);
+  el.classList.remove('off'); void el.offsetWidth; el.classList.add('on');
+  sfx.fanfare(top);
+  if (navigator.vibrate) try { navigator.vibrate(top ? [80, 60, 80, 60, 200] : [60, 40, 120]); } catch (e) { /* egal */ }
+  clearTimeout(peakT); peakT = setTimeout(closePeak, top ? 9000 : 7000);
+  setTimeout(() => { const b = $('.pk-btn', el); if (b) b.focus({ preventScroll: true }); }, 50);
+  return new Promise((res) => { peakDone = res; });
 }
 
 // ---------- Start ----------
@@ -605,7 +669,7 @@ function reveal(item) {
   </div>`;
   show('s-rev');
   const actor = addActor($('svg.scene', el), me.avatar, me.nick, ...START, true);
-  walk(actor, item.t);
+  walk(actor, item.t).then(() => { if (passed && $('#s-rev.on') && G && G.mode === 'solo') setTimeout(() => celebrate(passed, now), 250); });
   $('#next', el).onclick = () => { G.i++; if (G.i < G.qs.length) ask(); else endSolo(); };
   $('#next', el).focus({ preventScroll: true });
 }
@@ -1273,7 +1337,12 @@ function groupReveal(room, qi, isHost, qIds) {
     const n = byTier[r.t] = (byTier[r.t] || 0) + 1;
     const dx = offs[(n - 1) % offs.length];
     const a = addActor(sv, r.avatar, r.nick, START[0] + dx, START[1], r.id === net.myId());
-    walk(a, r.t, dx, r.id === net.myId());
+    const w = walk(a, r.t, dx, r.id === net.myId());
+    if (r.id === net.myId()) {
+      const before = toMeters(r.total - r.pts), now = toMeters(r.total);
+      const passed = MOUNTAINS.filter(([, m]) => m > before && m <= now).pop();
+      if (passed) w.then(() => { if ($('#s-rev.on') && R && R.room && R.room.state === 'r' && +R.room.qIndex === qi) setTimeout(() => celebrate(passed, now), 250); });
+    }
   });
   updateRevealButtons(room, isHost);
   // Reagiert der Gründer nicht, darf nach 25 Sekunden jeder weiterschalten

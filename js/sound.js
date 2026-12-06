@@ -35,5 +35,14 @@ export const sfx = {
     tone(base, 0.18, 'triangle'); tone(base * 1.25, 0.18, 'triangle', 0.12, 0.12); tone(base * 1.5, 0.3, 'triangle', 0.12, 0.24);
   },
   summit: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.13, i * 0.12)),
+  // Fanfare für einen bezwungenen Berg: Hornstoß, Akkord und Glitzern
+  fanfare: (big) => {
+    [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48]].forEach(([f, d]) => { tone(f, 0.22, 'sawtooth', 0.045, d); tone(f / 2, 0.22, 'triangle', 0.08, d); });
+    [523, 659, 784].forEach((f) => tone(f, 1.1, 'triangle', 0.07, 0.68));
+    tone(1047, 1.2, 'sawtooth', 0.03, 0.68);
+    tone(65, 0.6, 'sine', 0.2, 0.66); tone(98, 0.5, 'sine', 0.12, 0.7);
+    [1568, 2093, 2637, 2093, 3136].forEach((f, i) => tone(f, 0.12, 'sine', 0.035, 1.1 + i * 0.09));
+    if (big) [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5, 'triangle', 0.08, 1.7 + i * 0.14));
+  },
   timeout: () => { tone(330, 0.2, 'sine', 0.1); tone(247, 0.35, 'sine', 0.1, 0.18); }
 };
