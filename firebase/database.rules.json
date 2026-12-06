@@ -18,6 +18,21 @@
           }
         }
       }
+    },
+    "presence": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "invites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && (auth.uid === $from || auth.uid === $to)",
+          ".validate": "newData.child('code').isString() && newData.child('code').val().matches(/^[0-9]{4}$/) && newData.child('nick').isString() && newData.child('nick').val().length <= 16"
+        }
+      }
     }
   }
 }

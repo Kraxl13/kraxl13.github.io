@@ -58,8 +58,8 @@ svg.avatar { display: block; width: 100%; height: 100%; overflow: visible; }
 .stat b { font: 700 24px 'Barlow Condensed', sans-serif; white-space: nowrap; }
 
 /* Navigation unten */
-.nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); background: #fff; position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0); }
-.nav button { border: 0; background: none; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: #fff; position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0); }
+.nav button { position: relative; border: 0; background: none; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 600; color: var(--mute); }
 .nav button.on { color: var(--red); font-weight: 700; }
 .nav svg { width: 24px; height: 24px; }
 
@@ -137,3 +137,28 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
 @keyframes sp { to { transform: rotate(360deg) } }
 .confetti { animation: pop .6s ease-out; }
 @keyframes pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
+
+/* Freunde */
+.sr { position: absolute; left: -9999px; }
+.badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff;
+  font: 700 13px/20px Barlow, sans-serif; font-style: normal; text-align: center; display: inline-block; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #B3BFCA; border: 2px solid #fff; margin-right: 6px; vertical-align: -1px; }
+.dot.on { background: #2FB344; }
+.mini { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--ink); background: #fff; font-weight: 700; font-size: 15px; white-space: nowrap; flex: none; }
+.mini.dark { background: var(--ink); color: #fff; }
+.mini.warn { background: var(--red); border-color: var(--red); color: #fff; }
+.mini[disabled], .btn2[disabled] { opacity: .5; }
+.btn2.ok { background: var(--ink); color: #fff; }
+.tag { font-size: 14px; font-weight: 700; color: var(--mute); white-space: nowrap; flex: none; padding: 0 4px; }
+.tag.ok { color: #2B7A3A; }
+.frbox { display: flex; flex-direction: column; gap: 10px; background: var(--soft); border-radius: 12px; padding: 14px; }
+.frbox .row > * { flex: 1; }
+.frbox .row > .mini { flex: none; }
+.fr { color: var(--yellow); -webkit-text-stroke: .6px var(--ink); }
+.seg { display: inline-flex; background: #fff; border-radius: 22px; padding: 3px; gap: 2px; }
+.seg button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: none; font-weight: 700; font-size: 15px; }
+.seg button.on { background: var(--red); color: #fff; }
+.invite { position: fixed; left: 50%; top: 10px; transform: translate(-50%, -140%); width: min(456px, calc(100vw - 20px)); background: var(--ink); color: #fff;
+  border-radius: 16px; padding: 14px 16px; box-shadow: 0 14px 40px -12px #0009; z-index: 60; transition: transform .3s ease-out; }
+.invite.on { transform: translate(-50%, 0); }
+.invite .btn2 { background: transparent; color: #fff; border-color: #fff; }

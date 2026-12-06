@@ -13,6 +13,8 @@ Ein deutsches Quizspiel für Freunde: Jede Frage hat viele richtige Antworten, u
 | Fragen und Antworten | `data/fragen.json` (wird aus `werkzeug/` erzeugt) |
 | Rangliste und Statistik | Firebase Firestore, Sammlung `players` |
 | Seilschaft (Live-Räume) | Firebase Realtime Database, Pfad `rooms` |
+| Freunde und Anfragen | Firestore, Sammlungen `friendReq` und `friends` |
+| Online-Status, Einladungen | Firebase Realtime Database, Pfade `presence` und `invites` |
 | Sicherheitsregeln | `firebase/firestore.rules`, `firebase/database.rules.json` |
 
 ## Seltenheitsstufen

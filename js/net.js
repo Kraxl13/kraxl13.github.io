@@ -81,6 +81,7 @@ export async function login(name, pw) {
 }
 
 export async function logout() {
+  await stopPresence();
   await A.m.signOut(A.auth);
   uid = (await A.m.signInAnonymously(A.auth)).user.uid;
 }
@@ -170,3 +171,76 @@ export function countAnswer(qid, key) {
   fs.setDoc(fs.doc(store, 'stats', String(qid)), { n: fs.increment(1), c: { [key]: fs.increment(1) } }, { merge: true })
     .catch((e) => console.warn('Zählen fehlgeschlagen', e));
 }
+
+// ---------- Freunde ----------
+// friendReq/<von>_<an> = offene Anfrage. friends/<a>_<b> (a < b) = Freundschaft, beide Seiten sehen sie.
+const pairId = (x, y) => (x < y ? [x, y] : [y, x]);
+
+// Meldet sich bei jeder Änderung: { inc: eingehende Anfragen, out: gesendete, friends: [ids] }
+export function watchSocial(cb) {
+  if (!uid) return () => {};
+  const { fs, store } = F, me = uid;
+  const st = { inc: [], out: [], fa: [], fb: [] };
+  const emit = () => cb({ inc: st.inc, out: st.out, friends: [...new Set([...st.fa, ...st.fb])] });
+  const on = (q, k, map) => fs.onSnapshot(q, (s) => { st[k] = s.docs.map((d) => map(d.data())); emit(); },
+    (e) => console.warn('Freunde:', e && e.code));
+  const col = (n) => fs.collection(store, n);
+  const offs = [
+    on(fs.query(col('friendReq'), fs.where('to', '==', me)), 'inc', (d) => ({ id: d.from, nick: d.nick, at: d.at })),
+    on(fs.query(col('friendReq'), fs.where('from', '==', me)), 'out', (d) => ({ id: d.to, nick: d.toNick, at: d.at })),
+    on(fs.query(col('friends'), fs.where('a', '==', me)), 'fa', (d) => d.b),
+    on(fs.query(col('friends'), fs.where('b', '==', me)), 'fb', (d) => d.a)
+  ];
+  return () => offs.forEach((f) => f());
+}
+
+export function sendFriendReq(to, myNick, toNick) {
+  const { fs, store } = F;
+  return fs.setDoc(fs.doc(store, 'friendReq', `${uid}_${to}`), { from: uid, to, nick: String(myNick).slice(0, 16), toNick: String(toNick).slice(0, 16), at: Date.now() });
+}
+export async function acceptFriend(from, alsoMine) {
+  const { fs, store } = F;
+  const [a, b] = pairId(uid, from);
+  await fs.setDoc(fs.doc(store, 'friends', `${a}_${b}`), { a, b, at: Date.now() });
+  await fs.deleteDoc(fs.doc(store, 'friendReq', `${from}_${uid}`)).catch(() => {});
+  if (alsoMine) await fs.deleteDoc(fs.doc(store, 'friendReq', `${uid}_${from}`)).catch(() => {});
+}
+export const declineFriend = (from) => F.fs.deleteDoc(F.fs.doc(F.store, 'friendReq', `${from}_${uid}`));
+export const cancelFriendReq = (to) => F.fs.deleteDoc(F.fs.doc(F.store, 'friendReq', `${uid}_${to}`));
+export function removeFriend(id) {
+  const [a, b] = pairId(uid, id);
+  return F.fs.deleteDoc(F.fs.doc(F.store, 'friends', `${a}_${b}`));
+}
+
+// ---------- Online-Status ----------
+// presence/<uid> = { on, at, room }. Verschwindet automatisch, wenn die Verbindung abreißt.
+let presRoom = null, presWatch = false;
+function writePresence() {
+  if (!uid || !F) return;
+  const { db } = F, ref = r(`presence/${uid}`);
+  db.onDisconnect(ref).remove()
+    .then(() => db.set(ref, { on: true, at: db.serverTimestamp(), ...(presRoom ? { room: presRoom } : {}) }))
+    .catch(() => {});
+}
+export function startPresence() {
+  if (!uid || !F) return;
+  if (!presWatch) { presWatch = true; F.db.onValue(r('.info/connected'), (s) => { if (s.val() === true) writePresence(); }); }
+  writePresence();
+}
+export function setPresenceRoom(code) { presRoom = code || null; writePresence(); }
+export function stopPresence() {
+  if (!uid || !F) return Promise.resolve();
+  return F.db.remove(r(`presence/${uid}`)).catch(() => {});
+}
+export function watchPresence(id, cb) {
+  return F.db.onValue(r(`presence/${id}`), (s) => cb(s.val()), () => cb(null));
+}
+
+// ---------- Einladungen zur Seilschaft ----------
+// invites/<an>/<von> = { code, nick, at }
+export const sendInvite = (to, code, nick) => F.db.set(r(`invites/${to}/${uid}`), { code: String(code), nick: String(nick).slice(0, 16), at: Date.now() });
+export function watchInvites(cb) {
+  if (!uid) return () => {};
+  return F.db.onValue(r(`invites/${uid}`), (s) => cb(s.val() || {}), () => cb({}));
+}
+export const clearInvite = (from) => F.db.remove(r(`invites/${uid}/${from}`)).catch(() => {});

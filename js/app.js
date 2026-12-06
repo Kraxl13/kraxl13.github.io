@@ -26,6 +26,7 @@ let timer = 0;
 function show(id) {
   $$('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
   window.scrollTo(0, 0);
+  renderInvite();
 }
 let toastT = 0;
 function toast(msg) {
@@ -53,18 +54,23 @@ const ICON = {
   climb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20 10 7l4 6 3-4 4 11z"/></svg>',
   rank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20v-6h5v6M9 20V9h6v11M15 20v-8h5v8"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
+  friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.5c2.6.1 4.4 1.8 5 4.6"/></svg>',
   dice: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>'
 };
 const soundBtn = () => `<button class="icon" data-act="sound" aria-label="${soundOn() ? 'Ton aus' : 'Ton an'}">${soundOn() ? ICON.sound : ICON.mute}</button>`;
 const nav = (on) => `<nav class="nav">
   <button data-go="home" class="${on === 'home' ? 'on' : ''}">${ICON.climb}Klettern</button>
   <button data-go="rank" class="${on === 'rank' ? 'on' : ''}">${ICON.rank}Rangliste</button>
+  <button data-go="friends" class="${on === 'friends' ? 'on' : ''}">${ICON.friends}Freunde${badgeHTML()}</button>
   <button data-go="log" class="${on === 'log' ? 'on' : ''}">${ICON.book}Logbuch</button></nav>`;
+const badgeHTML = () => (S.inc.length ? `<i class="badge" aria-label="${S.inc.length} neue Anfragen">${S.inc.length}</i>` : '');
 
 // Globale Klicks: Navigation und Ton
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
-  if (go) { const g = go.dataset.go; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'log') logbook(me); return; }
+  if (go) { const g = go.dataset.go; if (go.dataset.scope) rankScope = +go.dataset.scope; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'friends') friends(); else if (g === 'log') logbook(me); return; }
+  const fr = e.target.closest('[data-fr]');
+  if (fr) { friendAction(fr.dataset.fr, fr.dataset.id, fr.dataset.nick || '', fr); return; }
   const snd = e.target.closest('[data-act="sound"]');
   if (snd) { toggleSound(); snd.innerHTML = soundOn() ? ICON.sound : ICON.mute; snd.setAttribute('aria-label', soundOn() ? 'Ton aus' : 'Ton an'); }
 });
@@ -216,6 +222,7 @@ function loginScreen(code) {
     const name = $('#lName', el).value.trim(), pw = $('#lPw', el).value;
     if (!name || !pw) { $('#lErr', el).textContent = 'Bitte Name und Passwort eingeben.'; return; }
     const btn = $('#lBtn', el); btn.disabled = true; btn.textContent = 'Melde an …';
+    if (isOnline) { stopSocial(); await net.stopPresence(); }
     const err = await net.login(name, pw);
     if (err) { $('#lErr', el).textContent = err; btn.disabled = false; btn.textContent = 'Anmelden'; return; }
     let remote = null;
@@ -359,6 +366,7 @@ function setup(first, pendingCode) {
 // ---------- Basislager ----------
 function home() {
   stopTimer(); G = null;
+  ensureSocial();
   const s = me.stats, td = s.today && s.today.date === today() ? s.today.pts : 0;
   const el = $('#s-home');
   el.innerHTML = `
@@ -611,31 +619,40 @@ async function getPlayers(force) {
   playersCache = { at: Date.now(), list };
   return list;
 }
-let rankTab = 0;
+let rankTab = 0, rankScope = 0;
 async function rank() {
+  ensureSocial();
   const el = $('#s-rank');
-  const head = `<div class="sky pad"><h1 style="font-size:36px">Rangliste</h1><p class="mute" style="margin:2px 0 12px" id="rkSub">Alle Kletterer</p>
+  const head = `<div class="sky pad"><div class="row" style="justify-content:space-between"><h1 style="font-size:36px">Rangliste</h1>
+    <div class="seg" role="group" aria-label="Wer wird angezeigt">${['Alle', 'Freunde'].map((t, i) => `<button data-sc="${i}" class="${i === rankScope ? 'on' : ''}" aria-pressed="${i === rankScope}">${t}</button>`).join('')}</div></div>
+    <p class="mute" style="margin:2px 0 12px" id="rkSub">Alle Kletterer</p>
     <div class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['Heute', 'Gipfelkreuze', 'Siege'].map((t, i) => `<button data-t="${i}" class="${i === rankTab ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   el.innerHTML = `${head}<div class="pad grow" id="rkList"><p class="mute"><span class="spin"></span>&nbsp; Lade …</p></div>${nav('rank')}`;
   show('s-rank');
   el.onclick = (e) => {
     const t = e.target.closest('[data-t]'); if (t) { rankTab = +t.dataset.t; rank(); return; }
-    const p = e.target.closest('[data-pid]'); if (p) { const pl = playersCache.list.find((x) => x.id === p.dataset.pid); if (pl) logbook(pl, true); }
+    const sc = e.target.closest('[data-sc]'); if (sc) { rankScope = +sc.dataset.sc; rank(); return; }
+    const p = e.target.closest('[data-pid]'); if (p) { const pl = playersCache.list.find((x) => x.id === p.dataset.pid); if (pl) { if (pl.id === net.myId()) logbook(me); else logbook(pl, 'rank'); } }
   };
   if (!isOnline) { $('#rkList', el).innerHTML = '<p class="empty">Die Rangliste braucht eine Internetverbindung.</p>'; return; }
   let list;
   try { list = await getPlayers(); } catch (e) { $('#rkList', el).innerHTML = '<p class="empty">Die Rangliste konnte nicht geladen werden. Versuch es gleich nochmal.</p>'; return; }
   const d = today();
+  if (rankScope === 1) {
+    const keep = new Set([net.myId(), ...S.friends]);
+    list = list.filter((p) => keep.has(p.id));
+    if (!S.friends.length) { $('#rkSub', el).textContent = 'Du und deine Freunde'; $('#rkList', el).innerHTML = '<div class="empty" style="display:flex;flex-direction:column;gap:10px"><span>Du hast noch keine Freunde in Kraxl. Füge sie hinzu, dann siehst du hier eure eigene Rangliste.</span><button class="btn2" data-go="friends">Freunde finden</button></div>'; return; }
+  }
   const rows = list.map((p) => {
     const s = p.stats || {};
     const v = rankTab === 0 ? (s.today && s.today.date === d ? +s.today.pts || 0 : -1) : rankTab === 1 ? +s.perlen || 0 : +s.wins || 0;
     return { p, v };
   }).filter((r) => r.v >= 0).sort((a, b) => b.v - a.v);
-  $('#rkSub', el).textContent = rankTab === 0 ? 'Beste Solo-Runde von heute' : rankTab === 1 ? 'Gefundene Gipfelkreuze insgesamt' : 'Gewonnene Seilschaft-Spiele';
+  $('#rkSub', el).textContent = (rankTab === 0 ? 'Beste Solo-Runde von heute' : rankTab === 1 ? 'Gefundene Gipfelkreuze insgesamt' : 'Gewonnene Seilschaft-Spiele') + (rankScope === 1 ? ' · du und deine Freunde' : '');
   $('#rkList', el).innerHTML = rows.length ? `<div class="list">${rows.map((r, i) => `
     <div class="${r.p.id === net.myId() ? 'me' : ''}"><button class="rowbtn" data-pid="${esc(r.p.id)}">
       <span class="rk">${i + 1}</span><span class="av">${avatarSVG(r.p.avatar)}</span>
-      <span class="nm">${esc(r.p.nick)}${r.p.id === net.myId() ? ' (du)' : ''}</span>
+      <span class="nm">${esc(r.p.nick)}${r.p.id === net.myId() ? ' (du)' : S.friends.includes(r.p.id) ? ' <span class="fr" title="Freund">★</span>' : ''}</span>
       <span class="vl">${rankTab === 0 ? fmt(toMeters(r.v)) + ' m' : fmt(r.v)}</span></button></div>`).join('')}</div>`
     : `<p class="empty">${rankTab === 0 ? 'Heute ist noch niemand geklettert. Sei die oder der Erste!' : 'Noch keine Einträge.'}</p>`;
   $$('.list .av svg', el).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
@@ -644,6 +661,7 @@ async function rank() {
 // ---------- Logbuch ----------
 function logbook(p, other = false) {
   const s = { ...(p.stats || {}) }, mine = !other;
+  if (other) ensureSocial();
   const tiers = Array.isArray(s.tiers) ? s.tiers : [0, 0, 0, 0, 0, 0];
   const totalA = tiers.reduce((a, b) => a + b, 0);
   const avg = s.rounds ? Math.round(s.sumPts / s.rounds) : 0;
@@ -655,12 +673,13 @@ function logbook(p, other = false) {
   const el = $('#s-log');
   el.innerHTML = `
   <div class="sky pad row" style="gap:14px">
-    ${other ? `<button class="icon" data-go="rank" aria-label="Zurück">←</button>` : ''}
+    ${other ? `<button class="icon" data-go="${other === 'friends' ? 'friends' : 'rank'}" aria-label="Zurück">←</button>` : ''}
     <div style="width:44px;height:88px;flex:none" id="lgAv">${avatarSVG(p.avatar)}</div>
     <div class="grow"><h1 style="font-size:32px">${esc(p.nick)}</h1><p class="mute" style="margin:2px 0 0">Dabei seit ${esc(p.created ? new Date(p.created + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '?')}</p></div>
     ${mine ? '<button class="pill" data-act="edit" style="font-size:14px">Avatar bearbeiten</button>' : ''}
   </div>
   <div class="pad" style="display:flex;flex-direction:column;gap:22px;flex:1">
+    ${other && isOnline && p.id && p.id !== net.myId() ? `<div id="frBox" data-for="${esc(p.id)}" data-nick="${esc(p.nick)}">${friendBox(p.id, p.nick)}</div>` : ''}
     ${best ? `<section class="card"><div class="hd"><small>${mine ? 'Deine' : 'Die'} beste Runde aller Zeiten</small>
       <div class="row" style="align-items:baseline;gap:12px"><span class="disp" style="font-size:38px">${best.pts} Punkte</span><span style="font-weight:600;font-size:18px;white-space:nowrap">${fmt(toMeters(best.pts))} m</span></div>
       <div style="font-size:14px;color:#D9EEFB">${esc(dstr(best.date))} · Solo</div></div>
@@ -684,7 +703,7 @@ function logbook(p, other = false) {
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
       ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
       : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
-  </div>${nav('log')}`;
+  </div>${nav(mine ? 'log' : other === 'friends' ? 'friends' : 'rank')}`;
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
@@ -695,6 +714,7 @@ function logbook(p, other = false) {
     }
     if (e.target.closest('[data-act="logoutNo"]')) logbook(me);
     if (e.target.closest('[data-act="logoutYes"]')) {
+      stopSocial();
       try { await net.logout(); } catch (e2) { console.warn(e2); }
       clearProfile(); me = null; playersCache = { at: 0, list: [] };
       welcome();
@@ -707,6 +727,240 @@ function logbook(p, other = false) {
   show('s-log');
 }
 
+// ---------- Freunde ----------
+// S hält alles Soziale: Anfragen, Freundesliste, wer online ist, Einladungen.
+let S = { uid: null, inc: [], out: [], friends: [], off: null, invOff: null, pres: {}, presOff: {}, inv: {}, seenInv: new Set(), loaded: false };
+function ensureSocial() {
+  if (!isOnline || !me || !net.myId() || S.uid === net.myId()) return;
+  stopSocial();
+  S.uid = net.myId();
+  try {
+    net.startPresence();
+    S.off = net.watchSocial((d) => {
+      S.inc = d.inc; S.out = d.out; S.friends = d.friends; S.loaded = true;
+      if (S.friends.some((id) => !playersCache.list.find((p) => p.id === id)) || S.inc.some((r) => !playersCache.list.find((p) => p.id === r.id))) {
+        getPlayers(true).then(socialChanged).catch(() => {});
+      }
+      syncPresence(); socialChanged();
+    });
+    S.invOff = net.watchInvites((inv) => {
+      const fresh = Object.keys(inv).filter((k) => !S.seenInv.has(k + ':' + (inv[k] && inv[k].at)));
+      fresh.forEach((k) => S.seenInv.add(k + ':' + (inv[k] && inv[k].at)));
+      S.inv = inv;
+      if (fresh.length && !busy() && openInvites().length) sfx.ok(3);
+      socialChanged();
+    });
+  } catch (e) { console.warn('Freunde:', e); }
+}
+function stopSocial() {
+  try { S.off && S.off(); S.invOff && S.invOff(); Object.values(S.presOff).forEach((f) => f && f()); } catch (e) { /* egal */ }
+  S = { uid: null, inc: [], out: [], friends: [], off: null, invOff: null, pres: {}, presOff: {}, inv: {}, seenInv: new Set(), loaded: false };
+  renderInvite();
+}
+function syncPresence() {
+  for (const id of S.friends) if (!S.presOff[id]) S.presOff[id] = net.watchPresence(id, (v) => { S.pres[id] = v; socialChanged(); });
+  for (const id of Object.keys(S.presOff)) if (!S.friends.includes(id)) { S.presOff[id](); delete S.presOff[id]; delete S.pres[id]; }
+}
+const isOn = (id) => !!(S.pres[id] && S.pres[id].on);
+const inRoom = (id) => (S.pres[id] && S.pres[id].room) || null;
+const playerById = (id) => playersCache.list.find((p) => p.id === id);
+const relation = (id) => (S.friends.includes(id) ? 'friend' : S.inc.some((r) => r.id === id) ? 'inc' : S.out.some((r) => r.id === id) ? 'out' : 'none');
+
+// Wird bei jeder Änderung aufgerufen und aktualisiert, was gerade sichtbar ist
+function socialChanged() {
+  $$('.nav [data-go="friends"]').forEach((b) => { const old = b.querySelector('.badge'); if (old) old.remove(); b.insertAdjacentHTML('beforeend', badgeHTML()); });
+  if ($('#s-friends.on')) { renderFriendLists(); renderSearch(); }
+  if ($('#s-lobby.on') && R) renderLobbyFriends();
+  const box = $('#s-log.on #frBox'); if (box) box.innerHTML = friendBox(box.dataset.for, box.dataset.nick);
+  renderInvite();
+}
+
+// Kästchen im Profil eines anderen Spielers
+function friendBox(id, nick) {
+  const a = (act, txt, cls = 'btn2') => `<button class="${cls}" data-fr="${act}" data-id="${esc(id)}" data-nick="${esc(nick)}">${txt}</button>`;
+  const rel = relation(id);
+  if (rel === 'friend') return `<div class="frbox"><span><span class="dot ${isOn(id) ? 'on' : ''}"></span><b>Ihr seid Freunde</b>${isOn(id) ? ' · gerade online' : ''}</span>
+    <div class="row">${a('invite', 'Zur Seilschaft einladen', 'btn2')}${a('remove', 'Entfernen', 'mini')}</div></div>`;
+  if (rel === 'inc') return `<div class="frbox"><span><b>${esc(nick)}</b> möchte dein Freund sein.</span><div class="row">${a('accept', 'Annehmen', 'btn2 ok')}${a('decline', 'Ablehnen', 'btn2')}</div></div>`;
+  if (rel === 'out') return `<div class="frbox"><span>Anfrage gesendet. Sobald ${esc(nick)} annimmt, seid ihr Freunde.</span>${a('cancel', 'Anfrage zurückziehen', 'mini')}</div>`;
+  return a('add', '+ Als Freund hinzufügen', 'btn2');
+}
+
+async function friendAction(act, id, nick, btn) {
+  if (!isOnline) { toast('Dafür brauchst du Internet.'); return; }
+  if (!id || id === net.myId()) return;
+  try {
+    if (act === 'add') {
+      if (relation(id) === 'inc') return friendAction('accept', id, nick, btn);
+      if (relation(id) !== 'none') return;
+      if (btn) btn.disabled = true;
+      await net.sendFriendReq(id, me.nick, nick);
+      toast(`Anfrage an ${nick} geschickt`);
+    } else if (act === 'accept') {
+      if (btn) btn.disabled = true;
+      await net.acceptFriend(id, S.out.some((r) => r.id === id));
+      sfx.ok(2); toast(`${nick} ist jetzt dein Freund!`);
+    } else if (act === 'decline') {
+      await net.declineFriend(id);
+    } else if (act === 'cancel') {
+      await net.cancelFriendReq(id);
+    } else if (act === 'remove') {
+      if (btn && btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Wirklich entfernen?'; btn.classList.add('warn'); return; }
+      await net.removeFriend(id);
+      toast(`${nick} ist nicht mehr in deiner Freundesliste.`);
+    } else if (act === 'invite') {
+      await inviteFriend(id, nick);
+      return;
+    }
+  } catch (e) {
+    console.warn(e);
+    toast('Das hat nicht geklappt. Versuch es nochmal.');
+    if (btn) btn.disabled = false;
+  }
+  socialChanged();
+}
+
+async function inviteFriend(id, nick) {
+  if (!R) {
+    const ok = await createGroup();
+    if (!ok || !R) return;
+  }
+  await net.sendInvite(id, R.code, me.nick);
+  R.invited.add(id);
+  toast(`Einladung an ${nick} geschickt`);
+  renderLobbyFriends();
+}
+
+// ----- Bildschirm „Freunde“ -----
+let frQuery = '';
+async function friends() {
+  ensureSocial();
+  const el = $('#s-friends');
+  el.innerHTML = `
+  <div class="sky pad">
+    <h1 style="font-size:36px">Freunde</h1>
+    <p class="mute" style="margin:2px 0 12px">Klettert zusammen, vergleicht euch und ladet euch in eure Seilschaft ein.</p>
+    ${isOnline ? `<form id="frF" class="row" style="gap:6px" role="search">
+      <label for="frName" class="sr">Spielername suchen</label>
+      <input id="frName" class="field" placeholder="Spielername suchen" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(frQuery)}">
+      <button class="icon" style="background:var(--ink);color:#fff;border-radius:12px;width:52px;height:52px" aria-label="Suchen">→</button>
+    </form>
+    <div id="frRes"></div>` : ''}
+  </div>
+  <div class="pad grow" id="frLists" style="display:flex;flex-direction:column;gap:22px"></div>${nav('friends')}`;
+  show('s-friends');
+  if (!isOnline) { $('#frLists', el).innerHTML = '<p class="empty">Freunde brauchen eine Internetverbindung.</p>'; return; }
+  $('#frF', el).onsubmit = (e) => { e.preventDefault(); frQuery = $('#frName', el).value.trim(); renderSearch(true); $('#frName', el).blur(); };
+  $('#frName', el).oninput = (e) => { frQuery = e.target.value.trim(); if (frQuery.length >= 2) renderSearch(); else $('#frRes', el).innerHTML = ''; };
+  el.onclick = (e) => {
+    const p = e.target.closest('[data-pid]');
+    if (p) { const pl = playerById(p.dataset.pid); if (pl) logbook(pl, 'friends'); }
+  };
+  $('#frLists', el).innerHTML = '<p class="mute"><span class="spin"></span>&nbsp; Lade …</p>';
+  try { await getPlayers(true); } catch (e) { /* dann eben mit dem, was da ist */ }
+  if (!$('#s-friends.on')) return;
+  renderFriendLists(); renderSearch();
+}
+
+const avHTML = (pl) => `<span class="av">${avatarSVG(pl ? pl.avatar : DEFAULT_AVATAR)}</span>`;
+const fixAv = (root) => $$('.av svg', root).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+
+function renderSearch(submitted) {
+  const box = $('#frRes'); if (!box) return;
+  const q = net.nameKey(frQuery);
+  if (q.length < 2) { box.innerHTML = submitted ? '<p class="err" style="margin-top:8px">Gib mindestens 2 Buchstaben ein.</p>' : ''; return; }
+  const hits = playersCache.list.filter((p) => p.id !== net.myId() && net.nameKey(p.nick).includes(q))
+    .sort((a, b) => (net.nameKey(a.nick) === q ? -1 : 0) - (net.nameKey(b.nick) === q ? -1 : 0) || (b.stats?.answers || 0) - (a.stats?.answers || 0))
+    .slice(0, 8);
+  box.innerHTML = `<div class="list" style="background:#fff;border-radius:12px;margin-top:10px;padding:2px 4px">${hits.length ? hits.map((p) => {
+    const rel = relation(p.id);
+    const btn = rel === 'friend' ? '<span class="tag ok">Freund ✓</span>' : rel === 'out' ? '<span class="tag">Angefragt</span>'
+      : `<button class="mini dark" data-fr="${rel === 'inc' ? 'accept' : 'add'}" data-id="${esc(p.id)}" data-nick="${esc(p.nick)}">${rel === 'inc' ? 'Annehmen' : '+ Hinzufügen'}</button>`;
+    return `<div><button class="rowbtn" data-pid="${esc(p.id)}">${avHTML(p)}<span class="nm">${esc(p.nick)}</span></button>${btn}</div>`;
+  }).join('') : `<div><span class="mute">Niemand mit „${esc(frQuery)}“ gefunden. Der Name muss so geschrieben sein wie im Spiel.</span></div>`}</div>`;
+  fixAv(box);
+}
+
+function friendStatus(id, pl) {
+  const s = (pl && pl.stats) || {};
+  const td = s.today && s.today.date === today() ? +s.today.pts || 0 : 0;
+  const where = inRoom(id) ? 'in einer Seilschaft' : isOn(id) ? 'gerade online' : 'offline';
+  return `${where} · ${td ? `heute ${fmt(toMeters(td))} m` : 'heute noch nicht geklettert'}`;
+}
+
+function renderFriendLists() {
+  const box = $('#frLists'); if (!box) return;
+  if (!S.loaded) { box.innerHTML = '<p class="mute"><span class="spin"></span>&nbsp; Lade …</p>'; return; }
+  const name = (id, fb) => { const p = playerById(id); return p ? p.nick : fb || '?'; };
+  const inc = S.inc.map((r) => `<div>${avHTML(playerById(r.id))}<span class="nm">${esc(name(r.id, r.nick))}</span>
+      <button class="mini dark" data-fr="accept" data-id="${esc(r.id)}" data-nick="${esc(name(r.id, r.nick))}">Annehmen</button>
+      <button class="mini" data-fr="decline" data-id="${esc(r.id)}" data-nick="${esc(name(r.id, r.nick))}" aria-label="Ablehnen">✕</button></div>`).join('');
+  const fl = S.friends.map((id) => ({ id, p: playerById(id) })).sort((a, b) => (isOn(b.id) - isOn(a.id)) || name(a.id).localeCompare(name(b.id), 'de'));
+  const onlineN = fl.filter((f) => isOn(f.id)).length;
+  const fr = fl.map(({ id, p }) => `<div><button class="rowbtn" data-pid="${esc(id)}"><span class="av" style="position:relative">${avatarSVG(p ? p.avatar : DEFAULT_AVATAR)}<span class="dot ${isOn(id) ? 'on' : ''}" style="position:absolute;right:-4px;bottom:4px"></span></span>
+      <span class="nm">${esc(name(id))}<br><small class="mute" style="font-weight:500">${friendStatus(id, p)}</small></span></button>
+      <button class="mini dark" data-fr="invite" data-id="${esc(id)}" data-nick="${esc(name(id))}">Einladen</button></div>`).join('');
+  const out = S.out.map((r) => `<div>${avHTML(playerById(r.id))}<span class="nm">${esc(name(r.id, r.nick))}<br><small class="mute" style="font-weight:500">wartet auf Antwort</small></span>
+      <button class="mini" data-fr="cancel" data-id="${esc(r.id)}" data-nick="${esc(name(r.id, r.nick))}">Zurückziehen</button></div>`).join('');
+  box.innerHTML = `
+    ${inc ? `<section><h2 style="font-size:24px;margin-bottom:6px">Anfragen <span class="badge" style="position:static;vertical-align:middle">${S.inc.length}</span></h2><div class="list">${inc}</div></section>` : ''}
+    <section><h2 style="font-size:24px;margin-bottom:2px">Deine Freunde${fl.length ? ` (${fl.length})` : ''}</h2>
+      ${fl.length ? `<p class="mute" style="margin:0 0 6px">${onlineN ? `${onlineN} gerade online` : 'Gerade ist niemand online'}</p><div class="list">${fr}</div>
+        <button class="btn" data-go="rank" data-scope="1" style="margin-top:14px">Freundes-Rangliste ansehen</button>`
+      : '<p class="empty" style="margin-top:8px">Noch keine Freunde. Such oben nach dem Spielernamen. Du kannst auch in der Rangliste jemanden antippen und dort „Als Freund hinzufügen“ wählen.</p>'}
+    </section>
+    ${out ? `<section><h2 style="font-size:22px;margin-bottom:6px">Gesendete Anfragen</h2><div class="list">${out}</div></section>` : ''}`;
+  fixAv(box);
+}
+
+// ----- Freunde in der Lobby einladen -----
+function renderLobbyFriends() {
+  const box = $('#lbFr'); if (!box || !R) return;
+  const inRoomIds = new Set(Object.keys((R.room && R.room.players) || {}));
+  const fl = S.friends.filter((id) => !inRoomIds.has(id)).map((id) => ({ id, p: playerById(id) }))
+    .sort((a, b) => isOn(b.id) - isOn(a.id));
+  if (!S.friends.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h3 style="font-size:20px;margin-bottom:4px">Freunde einladen</h3>${fl.length ? `<div class="list">${fl.map(({ id, p }) => {
+    const nick = p ? p.nick : '?', sent = R.invited.has(id);
+    return `<div><span class="av" style="position:relative">${avatarSVG(p ? p.avatar : DEFAULT_AVATAR)}<span class="dot ${isOn(id) ? 'on' : ''}" style="position:absolute;right:-4px;bottom:4px"></span></span>
+      <span class="nm">${esc(nick)}<br><small class="mute" style="font-weight:500">${isOn(id) ? 'gerade online' : 'offline'}</small></span>
+      ${sent ? '<span class="tag ok">Eingeladen ✓</span>' : `<button class="mini dark" data-fr="invite" data-id="${esc(id)}" data-nick="${esc(nick)}">Einladen</button>`}</div>`;
+  }).join('')}</div>` : '<p class="mute" style="margin:0">Alle deine Freunde sind schon da.</p>'}`;
+  fixAv(box);
+}
+
+// ----- Einladung bekommen -----
+// Während einer laufenden Frage oder Seilschaft stört die Einladung nicht, sie erscheint danach.
+const busy = () => !!R || !!$('#s-q.on, #s-rev.on');
+function openInvites() {
+  const now = Date.now();
+  return Object.entries(S.inv || {}).filter(([from, v]) => v && /^\d{4}$/.test(String(v.code)) && now - (+v.at || 0) < 15 * 60e3 && S.friends.includes(from));
+}
+function renderInvite() {
+  let box = $('#invite');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'invite'; box.className = 'invite'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-live', 'assertive');
+    document.body.appendChild(box);
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-inv]'); if (!b) return;
+      const from = b.dataset.from, code = b.dataset.code;
+      net.clearInvite(from); delete S.inv[from];
+      box.classList.remove('on');
+      if (b.dataset.inv === 'yes') joinGroup(code);
+    };
+  }
+  const list = me && !busy() ? openInvites() : [];
+  if (!list.length) { box.classList.remove('on'); box.innerHTML = ''; return; }
+  const [from, v] = list[0], p = playerById(from);
+  box.innerHTML = `<div class="row" style="gap:12px;align-items:center">
+      <span style="width:30px;height:60px;flex:none">${avatarSVG(p ? p.avatar : DEFAULT_AVATAR)}</span>
+      <span style="flex:1"><b>${esc(p ? p.nick : v.nick)}</b> lädt dich in die Seilschaft ein!<br><small style="opacity:.8">Raum ${esc(v.code)}</small></span></div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-inv="yes" data-from="${esc(from)}" data-code="${esc(v.code)}" style="min-height:48px;font-size:20px">Mitklettern</button>
+      <button class="btn2" data-inv="no" data-from="${esc(from)}" data-code="${esc(v.code)}" style="width:auto">Nein</button></div>`;
+  $$('svg.avatar', box).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+  box.classList.add('on');
+}
+
 // ---------- Seilschaft ----------
 let R = null; // { code, host, room, unsub, key, items, hostT, applied }
 const safeNick = (p) => (p && typeof p.nick === 'string' ? p.nick.slice(0, 16) : '?');
@@ -715,10 +969,11 @@ async function createGroup() {
   if (!isOnline) { toast('Für die Seilschaft brauchst du Internet.'); return; }
   for (let i = 0; i < 5; i++) {
     const code = String(Math.floor(1000 + Math.random() * 9000));
-    try { if (await net.createRoom(code, me)) { enterRoom(code); return; } }
-    catch (e) { console.warn(e); toast('Der Raum konnte nicht erstellt werden.'); return; }
+    try { if (await net.createRoom(code, me)) { enterRoom(code); return true; } }
+    catch (e) { console.warn(e); toast('Der Raum konnte nicht erstellt werden.'); return false; }
   }
   toast('Kein freier Raumcode gefunden. Versuch es nochmal.');
+  return false;
 }
 async function joinGroup(code) {
   if (!isOnline) { toast('Für die Seilschaft brauchst du Internet.'); home(); return; }
@@ -729,8 +984,11 @@ async function joinGroup(code) {
   } catch (e) { console.warn(e); toast('Beitreten hat nicht geklappt.'); home(); }
 }
 function enterRoom(code) {
-  R = { code, room: null, key: '', items: [], applied: false };
+  R = { code, room: null, key: '', items: [], applied: false, invited: new Set() };
   G = null;
+  ensureSocial();
+  net.setPresenceRoom(code);
+  for (const [from, v] of Object.entries(S.inv)) if (v && v.code === code) net.clearInvite(from);
   R.unsub = net.watchRoom(code, onRoom);
 }
 function leaveGroup() {
@@ -741,7 +999,9 @@ function leaveGroup() {
     const wasHost = R.room && R.room.host === net.myId();
     if (wasHost && R.room.state !== 'end') net.deleteRoom(R.code).catch(() => {}); else net.leaveRoom(R.code).catch(() => {});
   }
-  R = null; G = null; home();
+  R = null; G = null;
+  if (isOnline) net.setPresenceRoom(null);
+  home();
 }
 // Gesamtpunkte werden aus den Antworten berechnet (eine Quelle, kann nicht durcheinanderkommen)
 function totalsFrom(room, upto) {
@@ -753,7 +1013,7 @@ const playersOf = (room, upto = 99) => { const t = totalsFrom(room, upto); retur
 
 function onRoom(room) {
   if (!R) return;
-  if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; home(); return; }
+  if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; net.setPresenceRoom(null); home(); return; }
   R.room = room;
   const isHost = room.host === net.myId();
   const key = `${room.state}:${room.qIndex}`;
@@ -788,9 +1048,11 @@ function lobby(room, isHost) {
     <h2 style="font-size:24px">${ps.length} ${ps.length === 1 ? 'Kletterer' : 'Kletterer'} im Basislager</h2>
     <div class="list">${ps.map((p) => `<div class="${p.id === net.myId() ? 'me' : ''}"><span class="av">${avatarSVG(p.avatar)}</span><span class="nm">${esc(p.nick)}${p.id === room.host ? ' · Gründer' : ''}</span></div>`).join('')}</div>
     <p class="mute" style="margin:0">7 Fragen, 30 Sekunden pro Frage. Alle bekommen die gleichen Fragen. Wer am Ende am höchsten ist, gewinnt.</p>
+    <section id="lbFr"></section>
     <div style="margin-top:auto">${isHost ? `<button class="btn" data-act="go">Aufstieg starten (${ps.length})</button>` : '<p class="empty" style="text-align:center"><span class="spin"></span>&nbsp; Warte, bis der Gründer startet …</p>'}</div>
   </div>`;
   $$('.list .av svg', el).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+  renderLobbyFriends();
   el.onclick = (e) => {
     if (e.target.closest('[data-act="leave"]')) leaveGroup();
     if (e.target.closest('#cpLink')) copy(link, e.target.closest('#cpLink'));
