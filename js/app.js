@@ -3,7 +3,7 @@ import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from 
 import { buildIndex, match } from './match.js';
 import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
 import { sfx, soundOn, toggleSound } from './sound.js';
-import { loadProfile, saveProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
 import * as net from './net.js';
 
 {
@@ -41,6 +41,7 @@ async function copy(text, btn) {
   if (btn) { const o = btn.textContent; btn.textContent = 'Kopiert!'; setTimeout(() => { btn.textContent = o; }, 1500); }
 }
 function persist() {
+  if (isOnline && net.myId()) me.uid = net.myId();
   saveProfile(me);
   if (isOnline) net.savePlayer(me).catch((e) => console.warn('Speichern fehlgeschlagen', e));
 }
@@ -148,23 +149,130 @@ async function boot() {
   isOnline = await net.connect();
   if (isOnline) {
     try {
+      const acc = net.account(), uid = net.myId();
+      if (me && me.uid && me.uid !== uid) me = null; // lokales Profil gehört zu einem anderen Konto
       const remote = await net.loadMe();
       if (remote && remote.nick) {
         const rN = (remote.stats?.answers || 0), lN = (me?.stats?.answers || 0);
-        if (!me || rN > lN) me = { nick: remote.nick, avatar: cleanAvatar(remote.avatar), created: remote.created || today(), stats: { ...remote.stats } };
+        if (!me || rN >= lN) me = fromRemote(remote);
+        else persist();
         saveProfile(me);
       } else if (me) persist();
+      else if (!acc.anon) { me = newProfile(acc.name, randomAvatar()); persist(); }
     } catch (e) { console.warn(e); }
   }
   const m = location.hash.match(/^#raum-(\d{4})$/);
-  if (!me) setup(true, m && m[1]);
-  else if (m && isOnline) { history.replaceState(null, '', location.pathname); joinGroup(m[1]); }
+  const code = m && m[1];
+  if (code) history.replaceState(null, '', location.pathname);
+  if (!me) { if (isOnline) welcome(code); else setup(true, code); }
+  else if (code && isOnline) joinGroup(code);
   else home();
+}
+const fromRemote = (r) => ({ nick: r.nick, avatar: cleanAvatar(r.avatar), created: r.created || today(), stats: { ...r.stats }, uid: net.myId() });
+const NAME_RE = /^[A-Za-zÄÖÜäöüß0-9_-]{3,16}$/;
+const nameHint = 'Erlaubt: Buchstaben, Zahlen, _ und -, 3 bis 16 Zeichen.';
+const after = (code) => { if (code && isOnline) joinGroup(code); else home(); };
+
+// ---------- Willkommen, Anmelden, Konto sichern ----------
+function welcome(code) {
+  const el = $('#s-welcome');
+  el.innerHTML = `
+  <div class="sky"><div class="topbar"><div class="sign">${esc(GAME_NAME)}</div></div><div style="margin-top:-30px">${scene({ labels: false, mh: 340 })}</div></div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <h1 style="font-size:34px">Das Quiz, bei dem seltene Antworten dich auf den Gipfel bringen.</h1>
+    <p class="mute" style="margin:0">Mit deinem Spielernamen und Passwort kommst du auf jedem Gerät in dein Konto.</p>
+    <button class="btn" data-act="new">Neu hier? Konto erstellen</button>
+    <button class="btn2" data-act="login">Ich habe schon ein Konto</button>
+  </div>`;
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'new') setup(true, code);
+    if (b.dataset.act === 'login') loginScreen(code);
+  };
+  show('s-welcome');
+}
+
+function loginScreen(code) {
+  const el = $('#s-login');
+  el.innerHTML = `
+  <div class="sky pad"><button class="icon" data-act="back" aria-label="Zurück">←</button><h1 style="font-size:34px;margin-top:12px">Anmelden</h1></div>
+  <form class="pad" id="loginF" style="display:flex;flex-direction:column;gap:12px">
+    <label for="lName" style="font-weight:700;font-size:14px">Spielername</label>
+    <input id="lName" class="field" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="lPw" style="font-weight:700;font-size:14px">Passwort</label>
+    <input id="lPw" class="field" type="password" autocomplete="current-password">
+    <p class="err" id="lErr"></p>
+    <button class="btn" id="lBtn">Anmelden</button>
+    <button type="button" class="btn2" data-act="new">Noch kein Konto? Konto erstellen</button>
+    <p class="mute" style="font-size:14px;margin:0">Passwort vergessen? Dann frag den Admin des Spiels. Er kann das Konto in Firebase zurücksetzen.</p>
+  </form>`;
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'back') welcome(code);
+    if (b.dataset.act === 'new') setup(true, code);
+  };
+  $('#loginF', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('#lName', el).value.trim(), pw = $('#lPw', el).value;
+    if (!name || !pw) { $('#lErr', el).textContent = 'Bitte Name und Passwort eingeben.'; return; }
+    const btn = $('#lBtn', el); btn.disabled = true; btn.textContent = 'Melde an …';
+    const err = await net.login(name, pw);
+    if (err) { $('#lErr', el).textContent = err; btn.disabled = false; btn.textContent = 'Anmelden'; return; }
+    let remote = null;
+    try { remote = await net.loadMe(); } catch (e2) { console.warn(e2); }
+    me = remote && remote.nick ? fromRemote(remote) : newProfile(net.account().name || name, randomAvatar());
+    persist();
+    toast(`Willkommen zurück, ${me.nick}!`);
+    after(code);
+  };
+  show('s-login'); setTimeout(() => $('#lName', el).focus(), 50);
+}
+
+function secureScreen() {
+  const el = $('#s-secure');
+  const suggestion = NAME_RE.test(me.nick) ? me.nick : '';
+  el.innerHTML = `
+  <div class="sky pad"><button class="icon" data-act="back" aria-label="Zurück">←</button><h1 style="font-size:34px;margin-top:12px">Konto erstellen</h1>
+    <p style="margin:6px 0 0">Dein bisheriger Fortschritt bleibt erhalten. Danach kommst du mit Name und Passwort auf jedem Gerät in dein Konto.</p></div>
+  <form class="pad" id="secF" style="display:flex;flex-direction:column;gap:12px">
+    <label for="sName" style="font-weight:700;font-size:14px">Spielername</label>
+    <input id="sName" class="field" maxlength="16" value="${esc(suggestion)}" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <small class="mute">${nameHint} Der Name kann später nicht mehr geändert werden.</small>
+    <label for="sPw" style="font-weight:700;font-size:14px">Passwort</label>
+    <input id="sPw" class="field" type="password" autocomplete="new-password">
+    <label for="sPw2" style="font-weight:700;font-size:14px">Passwort wiederholen</label>
+    <input id="sPw2" class="field" type="password" autocomplete="new-password">
+    <p class="err" id="sErr"></p>
+    <button class="btn" id="sBtn">Konto erstellen</button>
+    <button type="button" class="btn2" data-act="back">Später</button>
+  </form>`;
+  el.onclick = (e) => { if (e.target.closest('[data-act="back"]')) home(); };
+  $('#secF', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('#sName', el).value.trim(), pw = $('#sPw', el).value, pw2 = $('#sPw2', el).value;
+    const bad = checkAccount(name, pw, pw2); if (bad) { $('#sErr', el).textContent = bad; return; }
+    const btn = $('#sBtn', el); btn.disabled = true; btn.textContent = 'Erstelle Konto …';
+    const err = await net.register(name, pw);
+    if (err) { $('#sErr', el).textContent = err; btn.disabled = false; btn.textContent = 'Konto erstellen'; return; }
+    me.nick = name; persist();
+    toast('Konto erstellt! Jetzt kannst du dich überall anmelden.');
+    home();
+  };
+  show('s-secure');
+}
+
+function checkAccount(name, pw, pw2) {
+  if (!NAME_RE.test(name)) return 'Dieser Name geht nicht. ' + nameHint;
+  if (pw.length < 6) return 'Das Passwort braucht mindestens 6 Zeichen.';
+  if (pw !== pw2) return 'Die beiden Passwörter sind nicht gleich.';
+  return null;
 }
 
 // ---------- Avatar-Editor und Spitzname ----------
 function setup(first, pendingCode) {
-  const draft = { nick: me?.nick || '', avatar: cleanAvatar(me?.avatar || randomAvatar()) };
+  const draft = { nick: me?.nick || '', pw: '', pw2: '', avatar: cleanAvatar(me?.avatar || randomAvatar()) };
+  const needAcc = first && isOnline;                          // neues Konto anlegen
+  const locked = !first && isOnline && !net.account().anon;   // Kontoname ist fest
   let tab = 0;
   const el = $('#s-setup');
   const render = () => {
@@ -190,9 +298,15 @@ function setup(first, pendingCode) {
       <button class="pill" data-act="rnd" style="position:absolute;right:14px;top:58px">${ICON.dice} Zufällig</button>
       <div id="prev" style="position:absolute;left:50%;bottom:20px;width:120px;height:240px;margin-left:-60px">${avatarSVG(draft.avatar)}</div>
     </div>
-    <div class="pad" style="padding-bottom:6px">
-      <label for="nick" style="font-weight:700;font-size:14px">Spitzname</label>
-      <input id="nick" class="field" maxlength="16" placeholder="z. B. Bergziege" value="${esc(draft.nick)}" autocomplete="off" style="margin-top:6px">
+    <div class="pad" style="padding-bottom:6px;display:flex;flex-direction:column;gap:6px">
+      <label for="nick" style="font-weight:700;font-size:14px">${needAcc || locked ? 'Spielername' : 'Spitzname'}</label>
+      <input id="nick" class="field" maxlength="16" placeholder="z. B. Bergziege" value="${esc(draft.nick)}" autocomplete="${needAcc ? 'username' : 'off'}" autocapitalize="off" spellcheck="false" ${locked ? 'disabled' : ''}>
+      ${needAcc ? `<small class="mute">${nameHint} Damit meldest du dich auf jedem Gerät an.</small>
+      <label for="pw" style="font-weight:700;font-size:14px;margin-top:6px">Passwort</label>
+      <input id="pw" class="field" type="password" autocomplete="new-password" value="${esc(draft.pw)}">
+      <label for="pw2" style="font-weight:700;font-size:14px">Passwort wiederholen</label>
+      <input id="pw2" class="field" type="password" autocomplete="new-password" value="${esc(draft.pw2)}">` : ''}
+      ${locked ? '<small class="mute">Der Spielername gehört zu deinem Konto und bleibt gleich.</small>' : ''}
       <p class="err" id="nickErr"></p>
     </div>
     <div class="utabs">${EDITOR_TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${t[0]}</button>`).join('')}</div>
@@ -207,12 +321,13 @@ function setup(first, pendingCode) {
   const refreshPrev = () => { $('#prev', el).innerHTML = avatarSVG(draft.avatar); $('#prev .avatar', el).style.cssText = 'width:100%;height:100%'; };
   el.oninput = (e) => {
     if (e.target.id === 'nick') { draft.nick = e.target.value; $('#nickErr', el).textContent = ''; }
+    if (e.target.id === 'pw' || e.target.id === 'pw2') { draft[e.target.id] = e.target.value; $('#nickErr', el).textContent = ''; }
     if (e.target.dataset.col) {
       const k = e.target.dataset.col; draft.avatar[k] = e.target.value; refreshPrev();
       const v = e.target.value; e.target.nextElementSibling.querySelector('b').textContent = `R ${parseInt(v.slice(1, 3), 16)} · G ${parseInt(v.slice(3, 5), 16)} · B ${parseInt(v.slice(5, 7), 16)}`;
     }
   };
-  el.onclick = (e) => {
+  el.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { tab = +b.dataset.tab; render(); return; }
     if (b.dataset.k) {
@@ -223,12 +338,19 @@ function setup(first, pendingCode) {
     if (b.dataset.act === 'rnd') { draft.avatar = cleanAvatar(randomAvatar()); render(); return; }
     if (b.dataset.act === 'cancel') { logbook(me); return; }
     if (b.dataset.act === 'done') {
-      const nick = draft.nick.trim().replace(/\s+/g, ' ');
-      if (nick.length < 2) { $('#nickErr', el).textContent = 'Der Spitzname braucht mindestens 2 Zeichen.'; $('#nick', el).focus(); return; }
-      if (!me) me = newProfile(nick, draft.avatar);
+      const nick = locked ? me.nick : draft.nick.trim().replace(/\s+/g, ' ');
+      const errEl = $('#nickErr', el);
+      if (needAcc) {
+        const bad = checkAccount(nick, draft.pw, draft.pw2);
+        if (bad) { errEl.textContent = bad; errEl.scrollIntoView({ block: 'center' }); return; }
+        b.disabled = true; b.textContent = 'Erstelle Konto …';
+        const err = await net.register(nick, draft.pw);
+        if (err) { errEl.textContent = err; errEl.scrollIntoView({ block: 'center' }); b.disabled = false; b.textContent = 'Los, ab ins Basislager'; return; }
+      } else if (nick.length < 2) { errEl.textContent = 'Der Spitzname braucht mindestens 2 Zeichen.'; $('#nick', el).focus(); return; }
+      if (!me || needAcc) me = newProfile(nick, draft.avatar);
       else { me.nick = nick; me.avatar = cleanAvatar(draft.avatar); }
       persist();
-      if (pendingCode && isOnline) joinGroup(pendingCode); else if (first) home(); else logbook(me);
+      if (first) after(pendingCode); else logbook(me);
     }
   };
   show('s-setup');
@@ -261,6 +383,7 @@ function home() {
       </form>
     </div>
     ${isOnline ? '' : '<p class="empty" style="margin:0">Du bist gerade offline. Solo geht trotzdem, Rangliste und Seilschaft brauchen Internet.</p>'}
+    ${isOnline && net.account().anon ? '<div class="empty" style="display:flex;flex-direction:column;gap:10px"><span>Erstelle ein Konto mit Spielername und Passwort, dann kannst du auf jedem Gerät weiterspielen.</span><button class="btn2" data-act="secure">Konto erstellen</button></div>' : ''}
   </div>${nav('home')}`;
   const sv = $('svg.scene', el);
   const t = td >= 600 ? 4 : td >= 450 ? 3 : td >= 300 ? 2 : td >= 150 ? 1 : 0;
@@ -270,6 +393,7 @@ function home() {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'solo') startSolo();
     if (b.dataset.act === 'create') createGroup();
+    if (b.dataset.act === 'secure') secureScreen();
   };
   $('#joinF', el).onsubmit = (e) => {
     e.preventDefault(); const c = $('#code', el).value.trim();
@@ -524,10 +648,23 @@ function logbook(p, other = false) {
     <section><h2 style="font-size:26px">Gipfelbuch</h2><p class="mute" style="margin:2px 0 10px">Alle Gipfelkreuze, also die seltensten Antworten</p>
       ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
       ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
+    ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
+      ? '<span>Du spielst noch ohne Konto. Mit einem Konto kommst du auf jedem Gerät an deinen Fortschritt.</span><button class="btn2" data-act="secure">Konto erstellen</button>'
+      : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
   </div>${nav('log')}`;
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
-  el.onclick = (e) => {
+  el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
+    if (e.target.closest('[data-act="secure"]')) secureScreen();
+    if (e.target.closest('[data-act="logout"]')) {
+      $('#accBox', el).innerHTML = '<span>Wirklich abmelden? Dein Fortschritt bleibt in deinem Konto gespeichert.</span><button class="btn" data-act="logoutYes">Ja, abmelden</button><button class="btn2" data-act="logoutNo">Abbrechen</button>';
+    }
+    if (e.target.closest('[data-act="logoutNo"]')) logbook(me);
+    if (e.target.closest('[data-act="logoutYes"]')) {
+      try { await net.logout(); } catch (e2) { console.warn(e2); }
+      clearProfile(); me = null; playersCache = { at: 0, list: [] };
+      welcome();
+    }
     if (e.target.closest('#allBuch')) {
       $('#buch', el).innerHTML = buch.map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('');
       e.target.remove();

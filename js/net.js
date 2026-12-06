@@ -10,6 +10,8 @@ let uid = null;
 export const online = () => !!uid;
 export const myId = () => uid;
 
+let A = null; // Auth-Modul und -Instanz
+
 export async function connect() {
   try {
     const [appM, authM, fsM, dbM] = await Promise.all([
@@ -18,15 +20,69 @@ export async function connect() {
     ]);
     const app = appM.initializeApp(firebaseConfig);
     const auth = authM.getAuth(app);
+    A = { m: authM, auth };
     F = { fs: fsM, db: dbM, store: fsM.getFirestore(app), rt: dbM.getDatabase(app) };
-    const cred = await withTimeout(authM.signInAnonymously(auth), 8000);
-    uid = cred.user.uid;
+    // Gespeicherte Anmeldung abwarten; nur wenn niemand angemeldet ist, anonym starten
+    const user = await withTimeout(new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); }), 8000);
+    uid = user ? user.uid : (await withTimeout(authM.signInAnonymously(auth), 8000)).user.uid;
     return true;
   } catch (e) {
     console.warn('Offline-Modus:', e && e.message);
     uid = null;
     return false;
   }
+}
+
+// ---------- Konten (Spielername + Passwort) ----------
+// Firebase braucht eine E-Mail-Adresse. Aus dem Spielernamen wird intern eine gebaut, es wird nie eine Mail verschickt.
+export function nameKey(name) {
+  return String(name).trim().toLowerCase()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9_-]/g, '');
+}
+const toEmail = (name) => `${nameKey(name)}@gipfelquiz.firebaseapp.com`;
+
+export function account() {
+  const u = A && A.auth.currentUser;
+  if (!u) return { anon: true, name: null };
+  return { anon: u.isAnonymous, name: u.isAnonymous ? null : (u.email || '').split('@')[0] };
+}
+
+function authError(e) {
+  const c = (e && e.code) || '';
+  if (c.includes('email-already-in-use') || c.includes('credential-already-in-use')) return 'Dieser Name ist schon vergeben.';
+  if (c.includes('weak-password')) return 'Das Passwort braucht mindestens 6 Zeichen.';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-login')) return 'Name oder Passwort stimmt nicht.';
+  if (c.includes('too-many-requests')) return 'Zu viele Versuche. Warte kurz und probier es nochmal.';
+  if (c.includes('operation-not-allowed')) return 'Konten sind in Firebase noch nicht eingeschaltet (E-Mail/Passwort aktivieren).';
+  if (c.includes('network')) return 'Keine Internetverbindung.';
+  if (c.includes('invalid-email')) return 'Dieser Name geht leider nicht.';
+  return 'Das hat nicht geklappt. Versuch es nochmal.';
+}
+
+// Macht aus dem aktuellen (anonymen) Spieler ein richtiges Konto. Die Spieler-ID und alle Statistiken bleiben erhalten.
+export async function register(name, pw) {
+  try {
+    const { m, auth } = A;
+    const cred = m.EmailAuthProvider.credential(toEmail(name), pw);
+    const u = auth.currentUser;
+    const res = u && u.isAnonymous ? await m.linkWithCredential(u, cred) : await m.createUserWithEmailAndPassword(auth, toEmail(name), pw);
+    uid = res.user.uid;
+    return null;
+  } catch (e) { console.warn(e); return authError(e); }
+}
+
+export async function login(name, pw) {
+  try {
+    const res = await A.m.signInWithEmailAndPassword(A.auth, toEmail(name), pw);
+    uid = res.user.uid;
+    return null;
+  } catch (e) { console.warn(e); return authError(e); }
+}
+
+export async function logout() {
+  await A.m.signOut(A.auth);
+  uid = (await A.m.signInAnonymously(A.auth)).user.uid;
 }
 
 function withTimeout(p, ms) {

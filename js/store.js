@@ -29,6 +29,9 @@ export function loadProfile() {
 export function saveProfile(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* kein Speicher */ }
 }
+export function clearProfile() {
+  try { localStorage.removeItem(KEY); } catch (e) { /* egal */ }
+}
 export function newProfile(nick, avatar) {
   return { nick, avatar: cleanAvatar(avatar), created: today(), stats: emptyStats() };
 }
