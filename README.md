@@ -14,6 +14,7 @@ Ein deutsches Quizspiel für Freunde: Jede Frage hat viele richtige Antworten, u
 | Rangliste und Statistik | Firebase Firestore, Sammlung `players` |
 | Seilschaft (Live-Räume) | Firebase Realtime Database, Pfad `rooms` |
 | Freunde und Anfragen | Firestore, Sammlungen `friendReq` und `friends` |
+| Gemeldete Antworten | Firestore, Sammlung `reports` (im Spiel: Logbuch → Gemeldete Antworten) |
 | Online-Status, Einladungen | Firebase Realtime Database, Pfade `presence` und `invites` |
 | Sicherheitsregeln | `firebase/firestore.rules`, `firebase/database.rules.json` |
 

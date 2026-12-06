@@ -162,3 +162,9 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
   border-radius: 16px; padding: 14px 16px; box-shadow: 0 14px 40px -12px #0009; z-index: 60; transition: transform .3s ease-out; }
 .invite.on { transform: translate(-50%, 0); }
 .invite .btn2 { background: transparent; color: #fff; border-color: #fff; }
+
+/* Antwort melden */
+.report { display: flex; flex-direction: column; gap: 6px; border: 2px dashed var(--sky2); border-radius: 12px; padding: 12px; }
+.report small { font-size: 14px; }
+.rchip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 2px solid var(--ink); background: #fff; font-weight: 700; font-size: 15px; }
+.rchip.on { background: #E5F4E8; border-color: #2B7A3A; color: #2B7A3A; }

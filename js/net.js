@@ -244,3 +244,17 @@ export function watchInvites(cb) {
   return F.db.onValue(r(`invites/${uid}`), (s) => cb(s.val() || {}), () => cb({}));
 }
 export const clearInvite = (from) => F.db.remove(r(`invites/${uid}/${from}`)).catch(() => {});
+
+// ---------- Gemeldete Antworten ----------
+// reports/<frage>_<antwort>_<uid>: „Meine Antwort war richtig!“. Pro Spieler zählt jede Antwort nur einmal.
+export function reportAnswer(qid, q, a, key, nick) {
+  const { fs, store } = F;
+  return fs.setDoc(fs.doc(store, 'reports', `${qid}_${key}_${uid}`.slice(0, 300)), {
+    qid: Number(qid), q: String(q).slice(0, 200), a: String(a).slice(0, 60), nick: String(nick).slice(0, 16), uid, at: Date.now()
+  });
+}
+export async function loadReports() {
+  const { fs, store } = F;
+  const snap = await withTimeout(fs.getDocs(fs.collection(store, 'reports')), 10000);
+  return snap.docs.map((d) => d.data());
+}

@@ -69,6 +69,8 @@ const badgeHTML = () => (S.inc.length ? `<i class="badge" aria-label="${S.inc.le
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) { const g = go.dataset.go; if (go.dataset.scope) rankScope = +go.dataset.scope; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'friends') friends(); else if (g === 'log') logbook(me); return; }
+  const rp = e.target.closest('[data-rep]');
+  if (rp) { reportClick(rp); return; }
   const fr = e.target.closest('[data-fr]');
   if (fr) { friendAction(fr.dataset.fr, fr.dataset.id, fr.dataset.nick || '', fr); return; }
   const snd = e.target.closest('[data-act="sound"]');
@@ -499,6 +501,7 @@ function ask() {
     </div>
   </div>`;
   const input = $('#ans', el), tried = [];
+  G.tried = tried;
   show('s-q'); setTimeout(() => input.focus(), 50);
   el.onclick = (e) => { if (e.target.closest('[data-act="quit"]')) quitRound(); };
   $('#ansF', el).onsubmit = (e) => {
@@ -535,6 +538,7 @@ function quitRound() {
 function answered(entry) {
   stopTimer();
   const qid = G.qs[G.i], q = Q[qid];
+  lastTries = { qid, list: [...new Set(G.tried || [])] };
   const ci = entry ? crowdInfo(qid, entry) : null;
   const t = ci ? ci.t : -1;
   const item = { q: q.q, cat: q.cat, a: entry ? entry.name : null, t, p: t >= 0 ? TIERS[t].pts : 0 };
@@ -565,6 +569,7 @@ function reveal(item) {
       <div style="text-align:right"><div class="disp" style="font-size:34px">+${item.p}</div><div class="mute" style="white-space:nowrap">+${fmt(toMeters(item.p))} m</div></div>
     </div>
     ${passed ? `<div class="note">Jetzt auf ${fmt(now)} m: ${esc(passed[0])} überholt!</div>` : ''}
+    ${reportBox(qid)}
     ${G.crowd && G.crowd.n >= 10 ? `<p class="mute" style="margin:0;font-size:15px">${G.crowd.c === 0 ? 'Diese Antwort hat bei Kraxl noch nie jemand gegeben. Stark! 🎉' : `Diese Antwort kam schon ${G.crowd.c}× bei ${fmt(G.crowd.n)} Antworten auf diese Frage.`}${G.crowd.moved < 0 ? ' Weil sie bei euch so beliebt ist, bringt sie etwas weniger.' : G.crowd.moved > 0 ? ' Weil sie bei euch so selten ist, bringt sie mehr.' : ''}</p>` : ''}
     <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht!' : item.t < 0 ? 'Beim nächsten Mal klappt es!' : 'Hier bist du gelandet:'}</p>${tierLadder(item.t)}</div>
     <button class="btn" id="next" style="margin-top:auto">${G.i + 1 < G.qs.length ? 'Weiter' : 'Zum Ergebnis'}</button>
@@ -608,6 +613,80 @@ function endSolo() {
   $('#cp', el).onclick = (e) => copy(shareText(items, 'Solo'), e.currentTarget);
   $('#again', el).onclick = startSolo;
   show('s-end');
+}
+
+
+// ---------- „Meine Antwort war richtig!“ ----------
+let lastTries = { qid: -1, list: [] };
+const repKey = (qid, a) => `${qid}:${norm(a)}`;
+function reported() { try { return new Set(JSON.parse(localStorage.getItem('gq-reported')) || []); } catch (e) { return new Set(); } }
+// Kasten auf der Auflösung: zeigt die abgelehnten Versuche dieser Frage zum Antippen
+function reportBox(qid) {
+  if (lastTries.qid !== qid || !lastTries.list.length) return '';
+  const done = reported();
+  return `<div class="report"><b>Meine Antwort war richtig!</b>
+    <small class="mute">Wurde etwas zu Unrecht abgelehnt? Antippen und melden, dann wird es nachgetragen.</small>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${lastTries.list.slice(-8).map((a) => {
+      const on = done.has(repKey(qid, a));
+      return `<button class="rchip ${on ? 'on' : ''}" data-rep="${esc(a)}" data-qid="${qid}" ${on ? 'disabled' : ''}>${esc(a)}${on ? ' ✓ gemeldet' : ''}</button>`;
+    }).join('')}</div></div>`;
+}
+async function reportClick(btn) {
+  const qid = +btn.dataset.qid, a = btn.dataset.rep, q = Q[qid];
+  if (!q || !a) return;
+  if (!isOnline) { toast('Zum Melden brauchst du Internet.'); return; }
+  btn.disabled = true;
+  try {
+    await net.reportAnswer(qid, q.q, a, norm(a), me.nick);
+    const done = reported(); done.add(repKey(qid, a));
+    try { localStorage.setItem('gq-reported', JSON.stringify([...done].slice(-500))); } catch (e) { /* egal */ }
+    btn.classList.add('on'); btn.textContent = `${a} ✓ gemeldet`;
+    toast('Danke! Die Antwort wird geprüft.');
+  } catch (e) { console.warn(e); btn.disabled = false; toast('Melden hat nicht geklappt. Versuch es nochmal.'); }
+}
+
+// Übersicht aller Meldungen. Was inzwischen anerkannt wird, verschwindet von selbst.
+async function reportsScreen() {
+  const el = $('#s-reports');
+  el.innerHTML = `
+  <div class="sky pad"><div class="row"><button class="icon" data-act="back" aria-label="Zurück">←</button><h1 style="font-size:32px">Gemeldete Antworten</h1></div>
+    <p class="mute" style="margin:8px 0 0">Antworten, die ihr als richtig gemeldet habt. Schick die Liste an den, der die Fragen pflegt. Sobald eine Antwort nachgetragen ist, verschwindet sie hier.</p></div>
+  <div class="pad grow" id="rpList"><p class="mute"><span class="spin"></span>&nbsp; Lade …</p></div>${nav('log')}`;
+  el.onclick = (e) => {
+    if (e.target.closest('[data-act="back"]')) logbook(me);
+    const c = e.target.closest('#rpCopy'); if (c) copy(c.dataset.text || '', c);
+  };
+  show('s-reports');
+  let list;
+  try { list = await net.loadReports(); } catch (e) { $('#rpList', el).innerHTML = '<p class="empty">Die Meldungen konnten nicht geladen werden.</p>'; return; }
+  const byQ = new Map();
+  for (const r of list) {
+    const qid = +r.qid; if (!Q[qid] || typeof r.a !== 'string') continue;
+    const m = match(IDX[qid], r.a); if (m && m.entry) continue;           // wird inzwischen anerkannt
+    const k = norm(r.a); if (!k) continue;
+    if (!byQ.has(qid)) byQ.set(qid, new Map());
+    const g = byQ.get(qid);
+    if (!g.has(k)) g.set(k, { a: r.a, who: new Set(), why: m && m.reject ? m.reject : '' });
+    g.get(k).who.add(r.nick || '?');
+  }
+  if (!byQ.size) { $('#rpList', el).innerHTML = '<p class="empty">Gerade ist nichts offen. Wenn eine Antwort zu Unrecht abgelehnt wird, kannst du sie nach der Frage antippen und melden.</p>'; return; }
+  const qs = [...byQ.entries()].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  const lines = [`Kraxl: gemeldete Antworten (${new Date().toLocaleDateString('de-DE')})`, ''];
+  const html = qs.map(([qid, g]) => {
+    const rows = [...g.values()].sort((a, b) => b.who.size - a.who.size);
+    total += rows.length;
+    lines.push(`${Q[qid].q} (#${qid})`);
+    rows.forEach((r) => lines.push(`- ${r.a}${r.who.size > 1 ? ` (${r.who.size}×)` : ''}${r.why ? ' [abgelehnt mit Begründung]' : ''}`));
+    lines.push('');
+    return `<section><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${esc(Q[qid].cat)}</p><h3 style="font-size:20px">${esc(Q[qid].q)}</h3>
+      <div class="list">${rows.map((r) => `<div><span class="nm">${esc(r.a)}${r.why ? `<br><small class="mute" style="font-weight:500">Bisher abgelehnt: ${esc(r.why)}</small>` : ''}</span><span class="mute" style="font-size:14px;text-align:right">${esc([...r.who].slice(0, 3).join(', '))}${r.who.size > 3 ? ' …' : ''}</span></div>`).join('')}</div></section>`;
+  }).join('');
+  const text = lines.join('\n').trim();
+  $('#rpList', el).innerHTML = `<div style="display:flex;flex-direction:column;gap:20px">
+    <p style="margin:0"><b>${total}</b> ${total === 1 ? 'Antwort' : 'Antworten'} bei <b>${qs.length}</b> ${qs.length === 1 ? 'Frage' : 'Fragen'}</p>
+    <button class="btn" id="rpCopy">Liste kopieren</button>${html}</div>`;
+  $('#rpCopy', el).dataset.text = text;
 }
 
 // ---------- Rangliste ----------
@@ -700,6 +779,7 @@ function logbook(p, other = false) {
     <section><h2 style="font-size:26px">Gipfelbuch</h2><p class="mute" style="margin:2px 0 10px">Alle Gipfelkreuze, also die seltensten Antworten</p>
       ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
       ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
+    ${mine && isOnline ? '<button class="btn2" data-act="reports">Gemeldete Antworten ansehen</button>' : ''}
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
       ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
       : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
@@ -707,6 +787,7 @@ function logbook(p, other = false) {
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
+    if (e.target.closest('[data-act="reports"]')) reportsScreen();
     if (e.target.closest('[data-act="secure"]')) secureScreen();
     if (e.target.closest('[data-act="login"]')) loginScreen();
     if (e.target.closest('[data-act="logout"]')) {
@@ -1109,6 +1190,7 @@ function groupReveal(room, qi, isHost, qIds) {
     <p class="mute" style="margin:0;font-weight:600;font-size:14px">Seilschaft · Raum ${esc(R.code)} · Frage ${qi + 1} von ${qIds.length}</p>
     <h2 style="font-size:28px">${esc(q ? q.q : '')}</h2>
     <div class="list">${rows.map((r) => `<div class="${r.id === net.myId() ? 'me' : ''}"><span class="tdot" style="background:${tierOf(r.t).color}"></span><span style="flex:1;min-width:0"><b>${esc(r.nick)}</b><br><span class="mute">${r.a ? esc(r.a) : 'keine Antwort'}</span></span><span style="text-align:right"><b style="font-size:14px">${esc(tierOf(r.t).name)} +${r.pts}</b><br><span class="mute" style="font-size:13px;white-space:nowrap">${fmt(toMeters(r.total))} m gesamt</span></span></div>`).join('')}</div>
+    ${reportBox(qIds[qi])}
     <div id="revBtn" style="margin-top:auto;padding-top:8px"></div>
   </div>`;
   show('s-rev');
