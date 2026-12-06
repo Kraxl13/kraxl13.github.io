@@ -99,7 +99,21 @@ Kohle@0, Knete@0, Kies@1, Moneten@1, Zaster@1, Asche@2, Mäuse@1, Kröten@2, Pen
 """)
 
 q("Nenne eine Aufgabe im Haushalt.", "Alltag", """
-Putzen@0, Staubsaugen@0, Kochen@0, Abwaschen|Spülen|Abspülen@0, Wäsche waschen|Waschen@1, Bügeln@1, Aufräumen@1, Müll rausbringen|Müll@1, Einkaufen@1, Wischen|Boden wischen@1, Fenster putzen@2, Staub wischen@2, Betten machen|Bett beziehen@2, Tisch decken@2, Tisch abräumen@3, Spülmaschine ausräumen|Spülmaschine einräumen@2, Blumen gießen@2, Rasen mähen@2, Wäsche aufhängen@2, Wäsche zusammenlegen@3, Backen@3, Fegen|Kehren@2, Abtrocknen@2, Entkalken@4, Kühlschrank putzen@4, Backofen putzen@4, Klo putzen|Toilette putzen@2, Bad putzen@2, Gassi gehen@3, Katzenklo sauber machen@4, Altglas wegbringen@4, Unkraut jäten@3, Laub rechen@3, Schnee schippen|Schnee räumen@3, Auto waschen@3, Nähen@4, Flicken@4, Tiere füttern@3, Pflanzen umtopfen@4, Kinderzimmer aufräumen@3, Mülltrennung|Müll trennen@3, Geschirr wegräumen@3, Wäsche sortieren@4, Schuhe putzen@4, Silber putzen@4, Kochen und Backen@4, Teppich klopfen@4
+Putzen|Sauber machen|Saubermachen@0, Staubsaugen|Saugen@0, Kochen|Essen kochen|Essen machen@0, Abwaschen|Spülen|Abspülen|Geschirr spülen|Geschirr abwaschen|Abwasch machen@0
+Wäsche waschen|Waschen@1, Bügeln@1, Aufräumen|Zimmer aufräumen@1, Müll rausbringen|Müll|Mülleimer leeren|Müll wegbringen@1, Einkaufen|Einkaufen gehen@1, Wischen|Boden wischen|Feucht wischen@1
+Fenster putzen@2, Staub wischen|Abstauben@2, Betten machen|Bett machen|Bett beziehen|Bettwäsche wechseln@2, Tisch decken@2, Tisch abräumen@3, Spülmaschine ausräumen|Spülmaschine einräumen|Spülmaschine anstellen@2
+Blumen gießen|Pflanzen gießen@2, Rasen mähen@2, Wäsche aufhängen@2, Wäsche zusammenlegen@3, Backen@3, Fegen|Kehren@2, Abtrocknen@2, Entkalken@4
+Kühlschrank putzen@4, Backofen putzen@4, Klo putzen|Toilette putzen@2, Bad putzen|Badezimmer putzen@2, Küche putzen@2, Gassi gehen|Hund ausführen|Mit dem Hund rausgehen@3
+Katzenklo sauber machen|Katzenklo putzen@4, Altglas wegbringen@4, Unkraut jäten@3, Laub rechen@3, Schnee schippen|Schnee räumen@3, Auto waschen@3, Nähen@4, Flicken@4
+Tiere füttern|Katze füttern|Hund füttern@3, Pflanzen umtopfen@4, Kinderzimmer aufräumen@3, Mülltrennung|Müll trennen@3, Geschirr wegräumen@3, Wäsche sortieren@4, Schuhe putzen@4, Silber putzen@4, Teppich klopfen@4
+Waschbecken putzen@3, Dusche putzen@3, Badewanne putzen@3, Spiegel putzen@3, Herd putzen@3, Mikrowelle putzen@4, Treppe putzen|Treppenhaus putzen@3, Fliesen putzen@4, Armaturen putzen@4
+Wasserkocher entkalken@4, Kaffeemaschine entkalken@4, Gardinen waschen|Vorhänge waschen@4, Handtücher wechseln@4, Waschmaschine anstellen|Waschmaschine ausräumen@3, Wäsche trocknen@3, Wäsche abhängen@4
+Kleiderschrank aufräumen|Schrank aufräumen@4, Keller aufräumen@4, Garage aufräumen@4, Dachboden aufräumen@4, Ausmisten|Entrümpeln@3, Hecke schneiden@3, Gartenarbeit@2, Boden schrubben|Schrubben@3
+Frühstück machen@3, Abendessen machen|Abendessen kochen@3, Pausenbrot machen|Brote schmieren@4, Einkaufsliste schreiben@4, Rechnungen bezahlen@4, Briefkasten leeren|Post holen@4
+Pfandflaschen wegbringen|Pfand wegbringen@4, Altpapier wegbringen@4, Biomüll rausbringen@4, Auf Geschwister aufpassen|Babysitten@4, Käfig sauber machen|Käfig putzen@4, Aquarium sauber machen|Aquarium putzen@4
+Glühbirne wechseln|Lampe wechseln@4, Reparieren@4, Möbel aufbauen@4, Wände streichen|Streichen@4, Polieren@4, Kühlschrank abtauen|Gefrierschrank abtauen@4, Lüften@3, Heizung entlüften@4
+Gefrierschrank aufräumen@4, Kühlschrank auffüllen|Vorräte auffüllen@4, Fensterbank abwischen|Abwischen@3, Tisch abwischen@3, Arbeitsplatte abwischen@4, Mülleimer sauber machen@4
+~putzen|säubern|reinigen|sauber machen|abwischen|wischen|schrubben|polieren|entkalken|waschen|aufräumen|abstauben|fegen|kehren|ausräumen|einräumen|ausmisten|aufhängen|zusammenlegen|wechseln|gießen|füttern|reparieren|streichen|abtauen|staubsaugen|saugen@3
 """)
 
 q("Nenne eine Taste auf der Computertastatur.", "Informatik", """

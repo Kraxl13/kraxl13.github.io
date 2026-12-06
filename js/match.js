@@ -37,18 +37,62 @@ export function buildIndex(q) {
   for (const [k, e] of exact) for (const s of stems(k)) if (!exact.has(s) && !loose.has(s)) loose.set(s, e);
   const no = new Map();
   for (const r of q.no || []) for (const k of r.k) no.set(k, r.why);
-  return { exact, loose, list, no };
+  const pat = q.pat && Array.isArray(q.pat.v) ? q.pat : null;
+  return { exact, loose, list, no, pat };
+}
+
+// Wörter, die dasselbe bedeuten: „Waschbecken säubern“ = „Waschbecken putzen“
+const SYN = [
+  ['putzen', 'saeubern', 'reinigen', 'saubermachen', 'sauberputzen'],
+  ['rausbringen', 'wegbringen', 'runterbringen', 'rausstellen', 'entsorgen'],
+  ['abwischen', 'wischen', 'sauberwischen'],
+  ['kochen', 'machen', 'zubereiten']
+];
+const ARTICLE = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|the)\s+/i;
+
+// Alle Schreibweisen, unter denen eine Eingabe gesucht wird
+function variants(input) {
+  const raws = [input];
+  if (ARTICLE.test(input.trim())) raws.push(input.trim().replace(ARTICLE, ''));
+  const out = [];
+  for (const r of raws) {
+    const k = norm(r); if (!k) continue;
+    out.push(k);
+    for (const g of SYN) for (const w of g) if (k.endsWith(w) && k.length > w.length) for (const o of g) if (o !== w) out.push(k.slice(0, -w.length) + o);
+  }
+  return [...new Set(out)];
 }
 
 // -> { entry } | { reject: 'Begründung' } | null
 export function match(idx, input) {
-  const k = norm(input);
-  if (!k) return null;
-  if (idx.no.has(k)) return { reject: idx.no.get(k) };
-  for (const s of stems(k)) {
+  const vs = variants(input);
+  if (!vs.length) return null;
+  const k = vs[0];
+  for (const v of vs) if (idx.no.has(v)) return { reject: idx.no.get(v) };
+  for (const v of vs) for (const s of stems(v)) {
     if (idx.exact.has(s)) return { entry: idx.exact.get(s) };
     if (idx.loose.has(s)) return { entry: idx.loose.get(s) };
   }
+  const fz = fuzzy(idx, vs);
+  if (fz) return fz;
+  // Muster: z. B. „<irgendwas> putzen“ ist immer eine Aufgabe im Haushalt
+  if (idx.pat) for (const v of vs) for (const verb of idx.pat.v) {
+    if (v.endsWith(verb) && v.length - verb.length >= 3) {
+      const name = String(input).trim().replace(ARTICLE, '').replace(/\s+/g, ' ');
+      return { entry: { name: name.charAt(0).toUpperCase() + name.slice(1), tier: idx.pat.t, pat: true } };
+    }
+  }
+  return null;
+}
+
+function fuzzy(idx, vs) {
+  for (const k of vs) {
+    const r = fuzzyOne(idx, k);
+    if (r) return r;
+  }
+  return null;
+}
+function fuzzyOne(idx, k) {
   const tol = k.length >= 9 ? 2 : k.length >= 5 ? 1 : 0;
   if (!tol) return null;
   let best = null, bd = 99;

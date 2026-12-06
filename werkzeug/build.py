@@ -20,8 +20,12 @@ def wf_tier(p):
 
 out, report = [], []
 for qi, item in enumerate(ALL):
-    entries, rejects, seen = [], [], set()
+    entries, rejects, seen, pat = [], [], set(), None
     for raw in [x.strip() for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', item['a'].strip()) if x.strip()]:
+        if raw.startswith('~'):  # Muster: <Ding> + eines dieser Verben zählt auch, wenn es nicht in der Liste steht
+            verbs, t = raw[1:].rsplit('@', 1)
+            pat = {'v': sorted({norm(v) for v in verbs.split('|')}, key=len, reverse=True), 't': int(t)}
+            continue
         if raw.startswith('!'):
             names, why = raw[1:].split('=', 1)
             assert why.strip().endswith(('.', '!', '?')), f'Begründung kaputt (Komma?): {raw}'
@@ -50,7 +54,7 @@ for qi, item in enumerate(ALL):
     dist = [sum(1 for e in entries if e['t'] == t) for t in range(5)]
     out.append({'id': qi, 'q': item['q'], 'cat': item['cat'],
                 'a': [[e['name']] + e['alias'] + [e['t']] for e in entries],
-                'no': rejects})
+                'no': rejects, **({'pat': pat} if pat else {})})
     print(f"{qi:2} {item['q'][:50]:50} n={n:3} {dist}")
 
 json.dump(out, open('../data/fragen.json', 'w'), ensure_ascii=False, separators=(',', ':'))
