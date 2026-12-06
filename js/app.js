@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070025';
-import { buildIndex, match, norm } from './match.js?v=202612070025';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070025';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612070025';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070025';
-import * as net from './net.js?v=202612070025';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070030';
+import { buildIndex, match, norm } from './match.js?v=202612070030';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070030';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612070030';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070030';
+import * as net from './net.js?v=202612070030';
 
 {
 // ---------- Hilfen ----------
@@ -778,7 +778,7 @@ async function reportsScreen() {
   const byQ = new Map();
   for (const r of list) {
     const qid = +r.qid; if (!Q[qid] || typeof r.a !== 'string') continue;
-    const m = match(idxOf(qid), r.a); if (m && m.entry) continue;           // wird inzwischen anerkannt
+    const m = match(idxOf(qid), r.a); if (m && (m.entry || m.reject)) continue; // inzwischen anerkannt oder mit Begründung abgelehnt = entschieden
     const k = norm(r.a); if (!k) continue;
     if (!byQ.has(qid)) byQ.set(qid, new Map());
     const g = byQ.get(qid);
