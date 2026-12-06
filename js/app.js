@@ -1,6 +1,6 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
 import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from './config.js';
-import { buildIndex, match } from './match.js';
+import { buildIndex, match, norm } from './match.js';
 import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
 import { sfx, soundOn, toggleSound } from './sound.js';
 import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
@@ -418,8 +418,37 @@ function pickQuestions(n) {
 
 // ---------- Eine Frage ----------
 function startSolo() {
-  G = { mode: 'solo', qs: pickQuestions(ROUND_QUESTIONS), i: 0, items: [] };
+  G = { mode: 'solo', qs: pickQuestions(ROUND_QUESTIONS), i: 0, items: [], stats: {} };
+  if (isOnline) net.loadQStats(G.qs).then((st) => { if (G) G.stats = st; });
   ask();
+}
+
+// ---------- Mitlernen ----------
+// Die feste Stufe aus der Fragendatei wird mit euren echten Antworten verrechnet.
+// Je mehr Antworten es zu einer Frage gibt, desto stärker zählen sie (höchstens zu 75 %).
+function crowdInfo(qid, entry) {
+  const st = G && G.stats && G.stats[qid];
+  const key = norm(entry.name);
+  const n = st && +st.n > 0 ? +st.n : 0;
+  const c = n && st.c ? +st.c[key] || 0 : 0;
+  let t = entry.tier;
+  if (n >= 10 && c > 0) {
+    const share = c / n;
+    const crowd = share >= 0.2 ? 0 : share >= 0.08 ? 1 : share >= 0.03 ? 2 : share >= 0.015 ? 3 : 4;
+    const w = Math.min(0.75, n / 80);
+    t = Math.max(0, Math.min(4, Math.round(w * crowd + (1 - w) * entry.tier)));
+  }
+  return { t, c, n, key };
+}
+function countOnce(qid, key) {
+  if (!isOnline) return;
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem('gq-counted')) || []; } catch (e) { /* egal */ }
+  const id = `${qid}:${key}`;
+  if (done.includes(id)) return; // jede Antwort zählt pro Gerät nur einmal
+  done.push(id);
+  try { localStorage.setItem('gq-counted', JSON.stringify(done.slice(-3000))); } catch (e) { /* egal */ }
+  net.countAnswer(qid, key);
 }
 function stopTimer() { cancelAnimationFrame(timer); timer = 0; }
 
@@ -498,8 +527,10 @@ function quitRound() {
 function answered(entry) {
   stopTimer();
   const qid = G.qs[G.i], q = Q[qid];
-  const t = entry ? entry.tier : -1;
+  const ci = entry ? crowdInfo(qid, entry) : null;
+  const t = ci ? ci.t : -1;
   const item = { q: q.q, cat: q.cat, a: entry ? entry.name : null, t, p: t >= 0 ? TIERS[t].pts : 0 };
+  if (ci) { G.crowd = { c: ci.c, n: ci.n, moved: ci.t - entry.tier }; countOnce(qid, ci.key); } else G.crowd = null;
   G.items[G.i] = item;
   if (G.mode === 'group') return groupAnswered(item);
   reveal(item);
@@ -526,6 +557,7 @@ function reveal(item) {
       <div style="text-align:right"><div class="disp" style="font-size:34px">+${item.p}</div><div class="mute" style="white-space:nowrap">+${fmt(toMeters(item.p))} m</div></div>
     </div>
     ${passed ? `<div class="note">Jetzt auf ${fmt(now)} m: ${esc(passed[0])} überholt!</div>` : ''}
+    ${G.crowd && G.crowd.n >= 10 ? `<p class="mute" style="margin:0;font-size:15px">${G.crowd.c === 0 ? 'Diese Antwort hat bei Kraxl noch nie jemand gegeben. Stark! 🎉' : `Diese Antwort kam schon ${G.crowd.c}× bei ${fmt(G.crowd.n)} Antworten auf diese Frage.`}${G.crowd.moved < 0 ? ' Weil sie bei euch so beliebt ist, bringt sie etwas weniger.' : G.crowd.moved > 0 ? ' Weil sie bei euch so selten ist, bringt sie mehr.' : ''}</p>` : ''}
     <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht!' : item.t < 0 ? 'Beim nächsten Mal klappt es!' : 'Hier bist du gelandet:'}</p>${tierLadder(item.t)}</div>
     <button class="btn" id="next" style="margin-top:auto">${G.i + 1 < G.qs.length ? 'Weiter' : 'Zum Ergebnis'}</button>
   </div>`;
@@ -732,7 +764,8 @@ function onRoom(room) {
   if (room.state === 'q') {
     const mine = room.answers && room.answers[qi] && room.answers[qi][net.myId()];
     if (fresh && !mine) {
-      G = { mode: 'group', qs: qIds, i: qi, items: R.items };
+      if (!R.stats) { R.stats = {}; net.loadQStats(qIds).then((st) => { if (R) { R.stats = st; if (G) G.stats = st; } }); }
+      G = { mode: 'group', qs: qIds, i: qi, items: R.items, stats: R.stats };
       ask();
     } else if (mine) waitScreen(room, qi);
     if (isHost) hostCheck(room, qi);

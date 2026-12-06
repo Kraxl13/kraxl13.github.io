@@ -148,3 +148,25 @@ export const sendAnswer = (code, qi, data) => F.db.set(r(`rooms/${code}/answers/
 export const setMyTotal = (code, total) => F.db.update(r(`rooms/${code}/players/${uid}`), { total });
 export const leaveRoom = (code) => F.db.remove(r(`rooms/${code}/players/${uid}`));
 export const deleteRoom = (code) => F.db.remove(r(`rooms/${code}`));
+
+// ---------- Mitlernen: wie oft wurde welche Antwort gegeben? ----------
+// Eine Zählerdatei pro Frage: stats/<frage-id> = { n: alle Antworten, c: { antwort: anzahl } }
+export async function loadQStats(ids) {
+  if (!uid) return {};
+  const { fs, store } = F;
+  const out = {};
+  await Promise.all([...new Set(ids)].map(async (id) => {
+    try {
+      const s = await fs.getDoc(fs.doc(store, 'stats', String(id)));
+      if (s.exists()) out[id] = s.data();
+    } catch (e) { /* ohne Zahlen geht es auch */ }
+  }));
+  return out;
+}
+
+export function countAnswer(qid, key) {
+  if (!uid) return;
+  const { fs, store } = F;
+  fs.setDoc(fs.doc(store, 'stats', String(qid)), { n: fs.increment(1), c: { [key]: fs.increment(1) } }, { merge: true })
+    .catch((e) => console.warn('Zählen fehlgeschlagen', e));
+}
