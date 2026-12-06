@@ -1,6 +1,6 @@
 // Verbindung zu Firebase: anonyme Anmeldung, Spielerprofile (Firestore) und Live-Räume (Realtime Database).
 // Wenn Firebase nicht erreichbar ist, läuft das Spiel offline weiter (nur Solo, lokale Statistik).
-import { firebaseConfig } from './config.js?v=202612070018';
+import { firebaseConfig } from './config.js?v=202612070021';
 
 const V = '12.19.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
@@ -263,3 +263,17 @@ export async function loadReports() {
   const snap = await withTimeout(fs.getDocs(fs.collection(store, 'reports')), 10000);
   return snap.docs.map((d) => d.data());
 }
+
+// ---------- Admin: Geschenke (Münzen, Figuren) ----------
+// gifts/<id> = { to, coins, add: [figuren], remove: [figuren], at }. Nur Admins dürfen sie anlegen.
+export function sendGift(to, gift) {
+  const { fs, store } = F;
+  return fs.addDoc(fs.collection(store, 'gifts'), { to, coins: gift.coins || 0, add: gift.add || [], remove: gift.remove || [], at: Date.now() });
+}
+export function watchGifts(cb) {
+  if (!uid) return () => {};
+  const { fs, store } = F;
+  return fs.onSnapshot(fs.query(fs.collection(store, 'gifts'), fs.where('to', '==', uid)),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.warn('Geschenke:', e && e.code));
+}
+export const deleteGift = (id) => F.fs.deleteDoc(F.fs.doc(F.store, 'gifts', id)).catch(() => {});

@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612070018';
-import { buildIndex, match, norm } from './match.js?v=202612070018';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070018';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612070018';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070018';
-import * as net from './net.js?v=202612070018';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070021';
+import { buildIndex, match, norm } from './match.js?v=202612070021';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070021';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612070021';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070021';
+import * as net from './net.js?v=202612070021';
 
 {
 // ---------- Hilfen ----------
@@ -872,6 +872,80 @@ function shop() {
   show('s-shop');
 }
 
+// ---------- Geschenke einlösen ----------
+function applyGifts(list) {
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem('gq-gifts')) || []; } catch (e) { /* egal */ }
+  const s = me && me.stats; if (!s || !list.length) return;
+  const msg = [];
+  for (const g of list) {
+    if (done.includes(g.id)) { net.deleteGift(g.id); continue; }
+    const c = Math.round(+g.coins || 0);
+    if (c) { s.coins = Math.max(0, s.coins + c); msg.push(`${c > 0 ? '+' : ''}${c} Münzen`); }
+    if (!Array.isArray(s.owned)) s.owned = [];
+    for (const id of g.add || []) if (SKINS[id] && !s.owned.includes(id)) { s.owned.push(id); msg.push(`${SKINS[id].name} geschenkt`); }
+    for (const id of g.remove || []) if (s.owned.includes(id)) {
+      s.owned = s.owned.filter((x) => x !== id);
+      if (cleanAvatar(me.avatar).skin === id) me.avatar = { ...cleanAvatar(me.avatar), skin: '' };
+      msg.push(`${SKINS[id] ? SKINS[id].name : id} entfernt`);
+    }
+    done.push(g.id); net.deleteGift(g.id);
+  }
+  try { localStorage.setItem('gq-gifts', JSON.stringify(done.slice(-200))); } catch (e) { /* egal */ }
+  if (!msg.length) return;
+  persist();
+  toast('Vom Admin: ' + msg.join(', '));
+  if ($('#s-home.on')) home(); else if ($('#s-shop.on')) shop();
+}
+
+// ---------- Admin-Bereich ----------
+const isAdmin = () => isOnline && ADMINS.includes(net.nameKey(net.account().name || ''));
+let adminOpen = null;
+async function admin() {
+  if (!isAdmin()) return;
+  const el = $('#s-admin');
+  el.innerHTML = `<div class="sky pad"><div class="row"><button class="icon" data-go="log" aria-label="Zurück">←</button><h1 style="font-size:32px">Admin</h1></div>
+    <p class="mute" style="margin:6px 0 0">Spieler antippen, dann Münzen oder Figuren geben. Es kommt sofort an, oder wenn der Spieler Kraxl das nächste Mal öffnet.</p></div>
+    <div class="pad grow" id="adList"><p class="mute"><span class="spin"></span>&nbsp; Lade …</p></div>${nav('log')}`;
+  show('s-admin');
+  let list = [];
+  try { list = await getPlayers(true); } catch (e) { $('#adList', el).innerHTML = '<p class="empty">Spieler konnten nicht geladen werden.</p>'; return; }
+  const render = () => {
+    const rows = list.filter((p) => p.nick).sort((a, b) => a.nick.localeCompare(b.nick, 'de'));
+    $('#adList', el).innerHTML = `<div class="list">${rows.map((p) => {
+      const st = p.stats || {}, owned = Array.isArray(st.owned) ? st.owned : [], coins = typeof st.coins === 'number' ? st.coins : '?';
+      const open = adminOpen === p.id;
+      return `<div style="flex-direction:column;align-items:stretch">
+        <button class="rowbtn" data-adp="${esc(p.id)}"><span class="av">${avatarSVG(p.avatar)}</span><span class="nm">${esc(p.nick)}${p.id === net.myId() ? ' (du)' : ''}<br><small class="mute" style="font-weight:500">${owned.length ? owned.map((o) => (SKINS[o] ? SKINS[o].name : o)).join(', ') : 'keine Figuren'}</small></span><span class="coinmini" style="font-size:18px">${COIN}${coins}</span></button>
+        ${open ? `<div class="adbox">
+          <b>Münzen</b>
+          <div class="row" style="flex-wrap:wrap;gap:6px">${[-10, -5, 5, 10, 20, 50].map((n) => `<button class="mini ${n > 0 ? 'dark' : ''}" data-coins="${n}" data-to="${esc(p.id)}">${n > 0 ? '+' : ''}${n}</button>`).join('')}</div>
+          <b>Figuren</b>
+          <div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SKINS).map(([id, k]) => owned.includes(id)
+            ? `<button class="mini warn" data-take="${id}" data-to="${esc(p.id)}">${esc(k.name)} wegnehmen</button>`
+            : `<button class="mini dark" data-give="${id}" data-to="${esc(p.id)}">${esc(k.name)} schenken</button>`).join('')}</div>
+          ${owned.length ? `<small class="mute">„Wegnehmen“ gibt keine Münzen zurück. Für eine Rückerstattung danach noch Münzen geben (Preis: ${owned.map((o) => SKINS[o] ? `${SKINS[o].name} ${SKINS[o].price}` : '').join(', ')}).</small>` : ''}
+        </div>` : ''}</div>`;
+    }).join('')}</div>`;
+    $$('.av svg', el).forEach((v) => { v.style.cssText = 'width:100%;height:100%'; });
+  };
+  render();
+  el.onclick = async (e) => {
+    const pr = e.target.closest('[data-adp]'); if (pr) { adminOpen = adminOpen === pr.dataset.adp ? null : pr.dataset.adp; render(); return; }
+    const b = e.target.closest('[data-to]'); if (!b) return;
+    const to = b.dataset.to, p = list.find((x) => x.id === to); if (!p) return;
+    const st = p.stats || (p.stats = {});
+    let gift = null, note = '';
+    if (b.dataset.coins) { const n = +b.dataset.coins; gift = { coins: n }; st.coins = Math.max(0, (+st.coins || 0) + n); note = `${n > 0 ? '+' : ''}${n} Münzen an ${p.nick}`; }
+    if (b.dataset.give) { gift = { add: [b.dataset.give] }; st.owned = [...(st.owned || []), b.dataset.give]; note = `${SKINS[b.dataset.give].name} an ${p.nick} geschenkt`; }
+    if (b.dataset.take) { gift = { remove: [b.dataset.take] }; st.owned = (st.owned || []).filter((x) => x !== b.dataset.take); note = `${SKINS[b.dataset.take].name} von ${p.nick} entfernt`; }
+    if (!gift) return;
+    b.disabled = true;
+    try { await net.sendGift(to, gift); toast(note); } catch (err) { console.warn(err); toast('Hat nicht geklappt. Sind die neuen Firestore-Regeln drin?'); }
+    render();
+  };
+}
+
 // ---------- Rangliste ----------
 let playersCache = { at: 0, list: [] };
 async function getPlayers(force) {
@@ -968,13 +1042,14 @@ function logbook(p, other = false) {
     ${mine && !isOnline ? '<section class="empty offline" style="display:flex;flex-direction:column;gap:10px"><span><b>⚠️ Offline:</b> Du spielst ohne Konto. Sobald du verbunden bist, kannst du ein Konto erstellen, dein Fortschritt bleibt.</span><button class="btn2" data-act="retry">Nochmal verbinden</button></section>' : ''}
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
       ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
-      : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
+      : `<span>Angemeldet als <b>${esc(me.nick)}</b></span>${isAdmin() ? '<button class="btn" data-act="admin">🔧 Admin-Bereich</button>' : ''}<button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
     ${mine ? `<p class="mute" style="font-size:12px;text-align:center;margin:0">Kraxl-Version ${VERSION}</p>` : ''}
   </div>${nav(mine ? 'log' : other === 'friends' ? 'friends' : 'rank')}`;
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
   el.onclick = async (e) => {
     if (e.target.closest('[data-act="edit"]')) setup(false);
     if (e.target.closest('[data-act="reports"]')) reportsScreen();
+    if (e.target.closest('[data-act="admin"]')) admin();
     if (e.target.closest('[data-act="retry"]')) location.reload();
     if (e.target.closest('[data-act="secure"]')) secureScreen();
     if (e.target.closest('[data-act="login"]')) loginScreen();
@@ -1012,6 +1087,7 @@ function ensureSocial() {
       }
       syncPresence(); socialChanged();
     });
+    S.giftOff = net.watchGifts(applyGifts);
     S.invOff = net.watchInvites((inv) => {
       const fresh = Object.keys(inv).filter((k) => !S.seenInv.has(k + ':' + (inv[k] && inv[k].at)));
       fresh.forEach((k) => S.seenInv.add(k + ':' + (inv[k] && inv[k].at)));
@@ -1022,7 +1098,7 @@ function ensureSocial() {
   } catch (e) { console.warn('Freunde:', e); }
 }
 function stopSocial() {
-  try { S.off && S.off(); S.invOff && S.invOff(); Object.values(S.presOff).forEach((f) => f && f()); } catch (e) { /* egal */ }
+  try { S.off && S.off(); S.invOff && S.invOff(); S.giftOff && S.giftOff(); Object.values(S.presOff).forEach((f) => f && f()); } catch (e) { /* egal */ }
   S = { uid: null, inc: [], out: [], friends: [], off: null, invOff: null, pres: {}, presOff: {}, inv: {}, seenInv: new Set(), loaded: false };
   renderInvite();
 }

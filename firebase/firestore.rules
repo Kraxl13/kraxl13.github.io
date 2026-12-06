@@ -1,6 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Admin: nur das Konto Emil13
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'emil13@gipfelquiz.firebaseapp.com';
+    }
     // Jeder angemeldete Spieler darf alle Profile lesen (für die Rangliste),
     // aber nur sein eigenes Profil schreiben.
     match /players/{uid} {
@@ -52,6 +56,14 @@ service cloud.firestore {
         && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
     }
       // Gemeldete Antworten: jeder darf melden und die Liste lesen, aber nichts ändern oder löschen.
+    // Geschenke vom Admin (Münzen, Figuren). Der Empfänger löst sie ein und löscht sie danach.
+    match /gifts/{id} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['to', 'coins', 'add', 'remove', 'at'])
+        && request.resource.data.coins is int;
+      allow read, delete: if request.auth != null
+        && (resource.data.to == request.auth.uid || isAdmin());
+    }
     match /reports/{id} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null
@@ -62,6 +74,7 @@ service cloud.firestore {
         && request.resource.data.a is string && request.resource.data.a.size() <= 60
         && request.resource.data.q is string && request.resource.data.q.size() <= 200
         && request.resource.data.nick is string && request.resource.data.nick.size() <= 16;
+      allow delete: if isAdmin();
     }
   }
 }
