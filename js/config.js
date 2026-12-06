@@ -1,5 +1,5 @@
 // Spielname und Firebase-Verbindung. Den Namen kannst du jederzeit hier ändern.
-export const GAME_NAME = 'Gipfelquiz';
+export const GAME_NAME = 'Kraxl';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyBza8XV6imbvmLYt_nXylWqSJooSsPlVDc',

@@ -1,4 +1,4 @@
-// Gipfelquiz: Spielablauf, Bildschirme, Seilschaft.
+// Kraxl: Spielablauf, Bildschirme, Seilschaft.
 import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from './config.js';
 import { buildIndex, match } from './match.js';
 import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
