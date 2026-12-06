@@ -1,5 +1,5 @@
 // Spielerprofil und Statistik. Wird lokal gespeichert und (wenn online) mit Firebase abgeglichen.
-import { cleanAvatar } from './avatar.js?v=202612062328';
+import { cleanAvatar } from './avatar.js?v=202612062336';
 
 const KEY = 'gq-profile-v1';
 
@@ -16,7 +16,7 @@ export function emptyStats() {
     best: null, bestGroup: null, today: null,
     streak: 0, bestStreak: 0, lastDay: null,
     cat: {}, buch: [],
-    coins: 0, coinsEarned: 0
+    coins: 0, coinsEarned: 0, owned: []
   };
 }
 

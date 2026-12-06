@@ -230,3 +230,13 @@ svg.coin { width: 22px; height: 22px; flex: none; display: inline-block; vertica
 .shopico { font-size: 30px; line-height: 1; filter: grayscale(.3); }
 .soon { position: absolute; top: 10px; right: 10px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
 .nav button { font-size: 12px; }
+
+.skincard { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 14px; background: #fff; border: 2px solid var(--line); }
+.skincard.worn { border-color: var(--yellow); background: var(--cream); }
+.skinprev { width: 70px; height: 140px; flex: none; background: var(--sky); border-radius: 10px; padding: 4px; }
+.skininfo { display: flex; flex-direction: column; gap: 6px; flex: 1; align-items: flex-start; }
+.skininfo b { font: 700 24px 'Barlow Condensed', sans-serif; }
+.skininfo small { color: var(--mute); font-size: 14px; }
+.skininfo .btn, .skininfo .btn2 { width: auto; min-height: 46px; font-size: 19px; padding: 0 16px; }
+.skininfo .btn svg.coin { width: 22px; height: 22px; }
+.btn.poor { background: #9AA5B1; box-shadow: 0 4px 0 #6B7888; }

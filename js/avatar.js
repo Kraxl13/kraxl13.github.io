@@ -35,7 +35,8 @@ export function cleanAvatar(c) {
     groesse: pick(o.groesse, ids('groesse'), d.groesse), statur: pick(o.statur, ids('statur'), d.statur),
     haut: col(o.haut, d.haut), frisur: pick(o.frisur, ids('frisur'), d.frisur), haar: col(o.haar, d.haar),
     kopf: pick(o.kopf, ids('kopf'), d.kopf), jacke: col(o.jacke, d.jacke), hose: col(o.hose, d.hose),
-    schuhtyp: pick(o.schuhtyp, ids('schuhtyp'), d.schuhtyp), schuh: col(o.schuh, d.schuh), extras: ex
+    schuhtyp: pick(o.schuhtyp, ids('schuhtyp'), d.schuhtyp), schuh: col(o.schuh, d.schuh), extras: ex,
+    skin: typeof o.skin === 'string' && SKINS[o.skin] ? o.skin : ''
   };
 }
 
@@ -54,6 +55,7 @@ export function randomAvatar() {
 // Liefert den inneren SVG-Inhalt (viewBox 0 0 120 240). Füße stehen bei (60, 234).
 export function avatarInner(cfg) {
   const c = cleanAvatar(cfg), ex = c.extras;
+  if (c.skin) return SKINS[c.skin].draw();
   const sy = { klein: 0.88, mittel: 1, gross: 1.1 }[c.groesse];
   const sx = { schmal: 0.86, normal: 1, breit: 1.2 }[c.statur];
   const body = `translate(60 234) scale(${sx} ${sy}) translate(-60 -234)`;
@@ -111,3 +113,35 @@ export function pose(root, legA, armA, armB = -armA) {
   set('.lg.l', legA, 52, 142); set('.lg.r', -legA, 68, 142);
   set('.am.l', armA, 34.5, 88); set('.am.r', armB, 85.5, 88);
 }
+
+// ---------- Shop-Figuren (Pixel-Look) ----------
+// Gleiche Gelenkpunkte wie der normale Avatar: Schultern (34.5|88 und 85.5|88), Hüfte (52|142 und 68|142).
+const px = (x, y, w, h, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${extra}/>`;
+// Gesicht als 8x8-Raster, jeder Buchstabe eine Farbe
+function face(rows, pal, x0 = 40, y0 = 48, u = 5) {
+  let out = '';
+  rows.forEach((row, r) => [...row].forEach((ch, k) => { if (pal[ch]) out += px(x0 + k * u, y0 + r * u, u, u, pal[ch]); }));
+  return out;
+}
+function nachtkraxler() {
+  const hood = '#1C2026', hood2 = '#11141A', skin = '#CDB49A', shade = '#A8917A', pants = '#15171B', boot = '#0A0B0D';
+  const eyes = '<g class="glow"><rect x="48" y="61" width="9" height="9" fill="#FF2A2A" opacity=".35"/><rect x="63" y="61" width="9" height="9" fill="#FF2A2A" opacity=".35"/></g>';
+  const bottle = `<g>${px(81, 147, 9, 21, '#2E7D32')}${px(81, 147, 2, 21, '#4CAF50')}${px(83, 139, 5, 8, '#2E7D32')}${px(82.5, 136, 6, 3, '#C9CED6')}${px(81, 153, 9, 7, '#F5C400')}${px(83, 155, 5, 3, '#D7263D')}</g>`;
+  return `<g shape-rendering="crispEdges">
+  <g class="lg l">${px(41, 142, 19, 80, pants)}${px(41, 142, 3, 80, '#000', ' opacity=".25"')}${px(40, 220, 21, 11, boot)}${px(40, 231, 21, 3, '#3A3F47')}</g>
+  <g class="lg r">${px(60, 142, 19, 80, pants)}${px(76, 142, 3, 80, '#000', ' opacity=".25"')}${px(59, 220, 21, 11, boot)}${px(59, 231, 21, 3, '#3A3F47')}</g>
+  <g class="am l">${px(27.5, 86, 14, 56, hood)}${px(27.5, 86, 3, 56, '#000', ' opacity=".3"')}${px(27.5, 138, 14, 4, hood2)}${px(27.5, 142, 14, 8, skin)}</g>
+  ${px(41, 84, 38, 60, hood)}${px(47, 120, 26, 12, hood2)}${px(47, 120, 26, 2, '#2A3038')}${px(54, 88, 2, 13, '#8A9099')}${px(64, 88, 2, 13, '#8A9099')}${px(41, 140, 38, 4, hood2)}
+  <g class="am r">${px(78.5, 86, 14, 56, hood)}${px(89.5, 86, 3, 56, '#000', ' opacity=".3"')}${px(78.5, 138, 14, 4, hood2)}${bottle}${px(78.5, 142, 14, 8, skin)}</g>
+</g>
+<g class="hd" shape-rendering="crispEdges">
+  ${px(36, 43, 48, 48, hood)}${px(36, 43, 48, 4, '#262B33')}
+  ${face(['HHHHHHHH', 'HHHHHHHH', 'HDSSSSDH', 'HSRSSRSH', 'HSSSSSSH', 'HSSSMMSH', 'HDSSSSDH', 'HHDDDDHH'],
+    { H: hood2, S: skin, D: shade, R: '#FF2A2A', M: '#5A3A30' })}
+  ${eyes}
+  <rect class="mouth" x="0" y="0" width="0" height="0"/>
+</g>`;
+}
+export const SKINS = {
+  lukas: { name: 'Lukas', price: 25, desc: 'Dunkler Hoodie, glühende rote Augen und eine Limo für den Gipfel.', draw: nachtkraxler }
+};

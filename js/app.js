@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062328';
-import { buildIndex, match, norm } from './match.js?v=202612062328';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062328';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062328';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062328';
-import * as net from './net.js?v=202612062328';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062336';
+import { buildIndex, match, norm } from './match.js?v=202612062336';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612062336';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062336';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062336';
+import * as net from './net.js?v=202612062336';
 
 {
 // ---------- Hilfen ----------
@@ -417,6 +417,7 @@ function setup(first, pendingCode) {
       ${first && !isOnline ? '<small class="err" style="min-height:0">Offline: Es wird kein Konto erstellt. Das kannst du später nachholen, dein Fortschritt bleibt.</small>' : ''}
       <p class="err" id="nickErr"></p>
     </div>
+    ${draft.avatar.skin ? `<div class="pad" style="padding-top:0"><div class="empty offline" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Du trägst gerade <b>${esc(SKINS[draft.avatar.skin].name)}</b> aus dem Shop. Deine Einstellungen unten gelten wieder, wenn du ihn ablegst.</span><button class="btn2" data-act="skinoff" style="width:auto">Ablegen</button></div></div>` : ''}
     <div class="utabs">${EDITOR_TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${t[0]}</button>`).join('')}</div>
     <div class="pad" style="display:flex;flex-direction:column;gap:16px;flex:1">${opts}</div>
     <div class="pad" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)">
@@ -443,7 +444,8 @@ function setup(first, pendingCode) {
       if (k === 'extras') draft.avatar.extras[v] = !draft.avatar.extras[v]; else draft.avatar[k] = v;
       render(); return;
     }
-    if (b.dataset.act === 'rnd') { draft.avatar = cleanAvatar(randomAvatar()); render(); return; }
+    if (b.dataset.act === 'rnd') { draft.avatar = { ...cleanAvatar(randomAvatar()), skin: draft.avatar.skin }; render(); return; }
+    if (b.dataset.act === 'skinoff') { draft.avatar.skin = ''; render(); return; }
     if (b.dataset.act === 'cancel') { logbook(me); return; }
     if (b.dataset.act === 'done') {
       const nick = locked ? me.nick : draft.nick.trim().replace(/\s+/g, ' ');
@@ -800,9 +802,31 @@ const SHOP_SOON = [
   ['✨', 'Effekte', 'Besonderes Konfetti und Spuren am Berg'],
   ['🃏', 'Joker', 'Hilfen für schwierige Fragen']
 ];
+const owned = (id) => Array.isArray(me.stats.owned) && me.stats.owned.includes(id);
+function buySkin(id) {
+  const k = SKINS[id], s = me.stats; if (!k || owned(id)) return;
+  if (s.coins < k.price) { toast(`Dir fehlen noch ${k.price - s.coins} Münzen.`); return; }
+  s.coins -= k.price;
+  s.owned = [...(Array.isArray(s.owned) ? s.owned : []), id];
+  me.avatar = { ...cleanAvatar(me.avatar), skin: id };
+  persist(); sfx.summit();
+  toast(`${k.name} gehört jetzt dir und ist angezogen!`);
+}
 function shop() {
   const s = me.stats;
+  if (!Array.isArray(s.owned)) s.owned = [];
   const el = $('#s-shop');
+  const cur = cleanAvatar(me.avatar).skin;
+  const cards = Object.entries(SKINS).map(([id, k]) => {
+    const has = owned(id), worn = cur === id, can = s.coins >= k.price;
+    return `<div class="skincard ${worn ? 'worn' : ''}">
+      <div class="skinprev">${avatarSVG({ skin: id })}</div>
+      <div class="skininfo"><b>${esc(k.name)}</b><small>${esc(k.desc)}</small>
+        ${has ? (worn ? '<button class="btn2" data-skin-off="1">Ablegen</button>' : `<button class="btn" data-skin-on="${id}">Anziehen</button>`)
+          : `<button class="btn ${can ? '' : 'poor'}" data-skin-buy="${id}">${COIN} ${k.price} · Kaufen</button>${can ? '' : `<small class="mute">Noch ${k.price - s.coins} Münzen</small>`}`}
+        ${worn ? '<span class="tag ok">Angezogen ✓</span>' : has ? '<span class="tag">Gehört dir</span>' : ''}
+      </div></div>`;
+  }).join('');
   el.innerHTML = `
   <div class="sky pad" style="text-align:center">
     <h1 style="font-size:36px;text-align:left">Shop</h1>
@@ -815,10 +839,24 @@ function shop() {
         <div><span style="font-size:24px">🏔️</span><span class="nm">Jedes Gipfelkreuz</span><span class="coinmini" style="font-size:18px">${COIN}+${COIN_PERLE}</span></div>
         <div><span style="font-size:24px">🏆</span><span class="nm">Seilschaft gewonnen</span><span class="coinmini" style="font-size:18px">${COIN}+${COIN_WIN}</span></div>
       </div></section>
+    <section><h2 style="font-size:24px;margin-bottom:8px">Figuren</h2>${cards}</section>
     <section><h2 style="font-size:24px;margin-bottom:8px">Bald im Shop</h2>
       <div class="shopgrid">${SHOP_SOON.map(([e, t, d]) => `<div class="shopitem"><span class="shopico">${e}</span><b>${t}</b><small>${d}</small><span class="soon">Bald</span></div>`).join('')}</div>
     </section>
   </div>${nav('shop')}`;
+  $$('.skinprev svg', el).forEach((v) => { v.style.cssText = 'width:100%;height:100%'; });
+  el.onclick = (e) => {
+    const buy = e.target.closest('[data-skin-buy]');
+    if (buy) {
+      const id = buy.dataset.skinBuy, k = SKINS[id];
+      if (me.stats.coins < k.price) { toast(`Dir fehlen noch ${k.price - me.stats.coins} Münzen.`); return; }
+      if (buy.dataset.sure !== '1') { buy.dataset.sure = '1'; buy.innerHTML = `Wirklich für ${k.price} Münzen kaufen?`; return; }
+      buySkin(id); shop(); return;
+    }
+    const on = e.target.closest('[data-skin-on]');
+    if (on) { me.avatar = { ...cleanAvatar(me.avatar), skin: on.dataset.skinOn }; persist(); toast('Angezogen!'); shop(); return; }
+    if (e.target.closest('[data-skin-off]')) { me.avatar = { ...cleanAvatar(me.avatar), skin: '' }; persist(); toast('Du kletterst wieder mit deinem eigenen Kletterer.'); shop(); }
+  };
   show('s-shop');
 }
 
