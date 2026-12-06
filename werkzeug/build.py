@@ -11,7 +11,7 @@ for f in sorted(glob.glob('fragen_*.py')):
 
 def norm(s):
     s = s.lower().replace('ä', 'ae').replace('ö', 'oe').replace('ü', 'ue').replace('ß', 'ss')
-    s = unicodedata.normalize('NFD', s)
+    s = unicodedata.normalize('NFKD', s)
     s = ''.join(c for c in s if unicodedata.category(c) != 'Mn')
     return re.sub(r'[^a-z0-9+#]', '', s)
 
@@ -24,6 +24,7 @@ for qi, item in enumerate(ALL):
     for raw in [x.strip() for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', item['a'].strip()) if x.strip()]:
         if raw.startswith('!'):
             names, why = raw[1:].split('=', 1)
+            assert why.strip().endswith(('.', '!', '?')), f'Begründung kaputt (Komma?): {raw}'
             rejects.append({'k': [norm(n) for n in names.split('|')], 'why': why.strip()})
             continue
         m = re.match(r'^(.*)@(\d)$', raw)
