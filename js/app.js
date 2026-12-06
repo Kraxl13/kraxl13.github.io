@@ -1,0 +1,739 @@
+// Gipfelquiz: Spielablauf, Bildschirme, Seilschaft.
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from './config.js';
+import { buildIndex, match, samples } from './match.js';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
+import { sfx, soundOn, toggleSound } from './sound.js';
+import { loadProfile, saveProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
+import * as net from './net.js';
+
+{
+// ---------- Hilfen ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('de-DE');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TMISS = { name: 'Verpasst', color: '#C5CED6', emoji: '❌', pts: 0 };
+const tierOf = (t) => (Number.isInteger(t) && t >= 0 && t <= 4 ? TIERS[t] : TMISS);
+
+let Q = [], IDX = [];
+let me = null;          // eigenes Profil
+let isOnline = false;
+let G = null;           // laufende Runde
+let timer = 0;
+
+function show(id) {
+  $$('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+  window.scrollTo(0, 0);
+}
+let toastT = 0;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e2) { /* egal */ } ta.remove();
+  }
+  if (btn) { const o = btn.textContent; btn.textContent = 'Kopiert!'; setTimeout(() => { btn.textContent = o; }, 1500); }
+}
+function persist() {
+  saveProfile(me);
+  if (isOnline) net.savePlayer(me).catch((e) => console.warn('Speichern fehlgeschlagen', e));
+}
+
+const ICON = {
+  sound: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>',
+  mute: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
+  x: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  climb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20 10 7l4 6 3-4 4 11z"/></svg>',
+  rank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20v-6h5v6M9 20V9h6v11M15 20v-8h5v8"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>',
+  dice: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>'
+};
+const soundBtn = () => `<button class="icon" data-act="sound" aria-label="${soundOn() ? 'Ton aus' : 'Ton an'}">${soundOn() ? ICON.sound : ICON.mute}</button>`;
+const nav = (on) => `<nav class="nav">
+  <button data-go="home" class="${on === 'home' ? 'on' : ''}">${ICON.climb}Klettern</button>
+  <button data-go="rank" class="${on === 'rank' ? 'on' : ''}">${ICON.rank}Rangliste</button>
+  <button data-go="log" class="${on === 'log' ? 'on' : ''}">${ICON.book}Logbuch</button></nav>`;
+
+// Globale Klicks: Navigation und Ton
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) { const g = go.dataset.go; if (g === 'home') home(); else if (g === 'rank') rank(); else if (g === 'log') logbook(me); return; }
+  const snd = e.target.closest('[data-act="sound"]');
+  if (snd) { toggleSound(); snd.innerHTML = soundOn() ? ICON.sound : ICON.mute; snd.setAttribute('aria-label', soundOn() ? 'Ton aus' : 'Ton an'); }
+});
+
+// ---------- Der Berg ----------
+const START = [30, 416];
+const STATIONS = [[66, 398], [152, 338], [118, 268], [198, 190], [216, 104]];
+function scene(opts = {}) {
+  const lbl = (x, y, w, t, fill = '#fff') => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="3" fill="${fill}"/><text x="${x + 6}" y="${y + 14}" font-family="Barlow, sans-serif" font-weight="700" font-size="13" fill="#13263B">${t}</text>`;
+  return `<svg class="scene" viewBox="0 0 390 430" style="max-height:${opts.mh || 430}px" role="img" aria-label="Berg mit fünf Stationen von der Wiese bis zum Gipfelkreuz">
+  <rect width="390" height="430" fill="#D9EEFB"/>
+  <circle cx="330" cy="70" r="24" fill="#fff" opacity=".8"/>
+  <path d="M0 250 L60 200 L110 230 L160 180 L200 210 L300 160 L390 220 V430 H0Z" fill="#B9D3E6"/>
+  <path d="M-20 430 L232 96 L420 430Z" fill="#6B7888"/>
+  <path d="M232 96 L420 430 L290 430 L246 240Z" fill="#4B5767"/>
+  <path d="M232 96 L96 300 L130 282 L160 300 L194 276 L226 296 L262 272 L298 290Z" fill="#fff"/>
+  <path d="M0 386 Q120 362 210 376 T390 364 V430 H0Z" fill="#7DB861"/>
+  <path d="M${START} Q50 405 66 398 L152 338 L118 268 L198 190 L216 104" fill="none" stroke="#F5C400" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/>
+  <g transform="translate(166 318)"><path d="M0 14 L14 2 L28 14Z" fill="#A8692E"/><rect x="3" y="14" width="22" height="14" fill="#D9A066"/><rect x="11" y="19" width="6" height="9" fill="#7A4A1E"/></g>
+  <path d="M232 100 V62" stroke="#13263B" stroke-width="5" stroke-linecap="round"/><path d="M219 74 H245" stroke="#13263B" stroke-width="5" stroke-linecap="round"/>
+  ${opts.labels === false ? '' : lbl(80, 400, 62, 'Wiese 10') + lbl(202, 340, 64, 'Hütte 30') + lbl(14, 274, 90, 'Gletscher 60') + lbl(216, 194, 58, 'Grat 85') + lbl(254, 62, 116, 'Gipfelkreuz 100', '#F5C400')}
+  <g class="actors"></g></svg>`;
+}
+function addActor(svg, cfg, label, x, y, isMe) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('transform', `translate(${x} ${y})`);
+  const w = Math.max(24, label.length * 6.6 + 10);
+  g.innerHTML = `<svg x="-15" y="-60" width="30" height="60" viewBox="0 0 120 240" overflow="visible">${avatarInner(cfg)}</svg>
+    <rect x="${-w / 2}" y="-80" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
+    <text x="0" y="-68" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
+  $('.actors', svg).appendChild(g);
+  return { g, x, y };
+}
+function routeTo(t) {
+  if (t < 0) return [START];
+  return [START, ...STATIONS.slice(0, t + 1)];
+}
+// Lässt einen Avatar zur Station seiner Stufe laufen
+function walk(actor, t, dx = 0, withSound = true) {
+  return new Promise((done) => {
+    const pts = routeTo(t).map(([x, y]) => [x + dx, y]);
+    const segs = []; let total = 0;
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
+    const place = (x, y) => { actor.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); actor.x = x; actor.y = y; };
+    const end = () => {
+      const [x, y] = pts[pts.length - 1]; place(x, y);
+      if (t === 4) { pose(actor.g, 0, 150, -150); if (withSound) sfx.summit(); }
+      else if (t < 0) { pose(actor.g, 0, 40, -40); actor.g.querySelector('.mouth')?.setAttribute('d', 'M55 61 Q60 57 65 61'); if (withSound) sfx.timeout(); }
+      else { pose(actor.g, 0, 25, -25); if (withSound) sfx.ok(t); }
+      done();
+    };
+    place(...pts[0]);
+    if (reduced || total < 1) return end();
+    const speed = 165, dur = total / speed * 1000, t0 = performance.now();
+    let lastStep = 0;
+    const frame = (now) => {
+      const el = now - t0; const k = Math.min(1, el / dur); let d = k * total, i = 0;
+      while (i < segs.length - 1 && d > segs[i]) { d -= segs[i]; i++; }
+      const f = segs[i] ? d / segs[i] : 1;
+      place(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
+      const a = Math.sin(el / 1000 * 13) * 26;
+      pose(actor.g, a, -a * 0.8, -a * 0.8);
+      if (withSound && el - lastStep > 300) { lastStep = el; sfx.step(); }
+      if (k < 1) requestAnimationFrame(frame); else end();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+// ---------- Start ----------
+async function boot() {
+  document.title = GAME_NAME; $('#loadName').textContent = GAME_NAME;
+  try {
+    const res = await fetch('data/fragen.json');
+    Q = await res.json();
+    IDX = Q.map(buildIndex);
+  } catch (e) {
+    $('#s-load p').textContent = 'Die Fragen konnten nicht geladen werden. Bitte Seite neu laden.';
+    return;
+  }
+  me = loadProfile();
+  isOnline = await net.connect();
+  if (isOnline) {
+    try {
+      const remote = await net.loadMe();
+      if (remote && remote.nick) {
+        const rN = (remote.stats?.answers || 0), lN = (me?.stats?.answers || 0);
+        if (!me || rN > lN) me = { nick: remote.nick, avatar: cleanAvatar(remote.avatar), created: remote.created || today(), stats: { ...remote.stats } };
+        saveProfile(me);
+      } else if (me) persist();
+    } catch (e) { console.warn(e); }
+  }
+  const m = location.hash.match(/^#raum-(\d{4})$/);
+  if (!me) setup(true, m && m[1]);
+  else if (m && isOnline) { history.replaceState(null, '', location.pathname); joinGroup(m[1]); }
+  else home();
+}
+
+// ---------- Avatar-Editor und Spitzname ----------
+function setup(first, pendingCode) {
+  const draft = { nick: me?.nick || '', avatar: cleanAvatar(me?.avatar || randomAvatar()) };
+  let tab = 0;
+  const el = $('#s-setup');
+  const render = () => {
+    const opts = EDITOR_TABS[tab][1].map((k) => {
+      const [label, type, list] = OPTIONS[k];
+      if (type === 'col') {
+        const v = draft.avatar[k];
+        const rgb = `R ${parseInt(v.slice(1, 3), 16)} · G ${parseInt(v.slice(3, 5), 16)} · B ${parseInt(v.slice(5, 7), 16)}`;
+        return `<div><b style="font-size:14px">${label}</b><div class="colrow" style="margin-top:8px"><input type="color" data-col="${k}" value="${v}" aria-label="${label} wählen"><div><b>${rgb}</b><div class="mute" style="font-size:13px">Antippen und jede Farbe wählen</div></div></div></div>`;
+      }
+      const btns = list.map(([id, txt]) => {
+        const on = type === 'multi' ? !!draft.avatar.extras[id] : draft.avatar[k] === id;
+        return `<button class="opt ${on ? 'on' : ''}" data-k="${k}" data-v="${id}" aria-pressed="${on}">${txt}</button>`;
+      }).join('');
+      return `<div><b style="font-size:14px">${label}</b><div class="row" style="flex-wrap:wrap;margin-top:8px">${btns}</div></div>`;
+    }).join('');
+    el.innerHTML = `
+    <div class="sky" style="height:290px;overflow:hidden;flex:none">
+      <svg viewBox="0 0 390 290" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+        <path d="M0 200 L70 140 L130 180 L200 110 L270 170 L330 130 L390 180 V290 H0Z" fill="#B9D3E6"/>
+        <path d="M90 290 Q110 258 195 256 Q280 258 300 290Z" fill="#5B6878"/><path d="M118 268 Q195 252 272 268 Q195 262 118 268Z" fill="#7DB861"/></svg>
+      <h1 style="position:absolute;left:18px;top:16px;font-size:30px">${first ? 'Erstelle deinen Kletterer' : 'Dein Kletterer'}</h1>
+      <button class="pill" data-act="rnd" style="position:absolute;right:14px;top:58px">${ICON.dice} Zufällig</button>
+      <div id="prev" style="position:absolute;left:50%;bottom:20px;width:120px;height:240px;margin-left:-60px">${avatarSVG(draft.avatar)}</div>
+    </div>
+    <div class="pad" style="padding-bottom:6px">
+      <label for="nick" style="font-weight:700;font-size:14px">Spitzname</label>
+      <input id="nick" class="field" maxlength="16" placeholder="z. B. Bergziege" value="${esc(draft.nick)}" autocomplete="off" style="margin-top:6px">
+      <p class="err" id="nickErr"></p>
+    </div>
+    <div class="utabs">${EDITOR_TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${t[0]}</button>`).join('')}</div>
+    <div class="pad" style="display:flex;flex-direction:column;gap:16px;flex:1">${opts}</div>
+    <div class="pad" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)">
+      <button class="btn" data-act="done">${first ? 'Los, ab ins Basislager' : 'Speichern'}</button>
+      ${first ? '' : '<button class="btn2" data-act="cancel" style="margin-top:10px">Abbrechen</button>'}
+    </div>`;
+    $('.avatar', el).style.cssText = 'width:100%;height:100%';
+  };
+  render();
+  const refreshPrev = () => { $('#prev', el).innerHTML = avatarSVG(draft.avatar); $('#prev .avatar', el).style.cssText = 'width:100%;height:100%'; };
+  el.oninput = (e) => {
+    if (e.target.id === 'nick') { draft.nick = e.target.value; $('#nickErr', el).textContent = ''; }
+    if (e.target.dataset.col) {
+      const k = e.target.dataset.col; draft.avatar[k] = e.target.value; refreshPrev();
+      const v = e.target.value; e.target.nextElementSibling.querySelector('b').textContent = `R ${parseInt(v.slice(1, 3), 16)} · G ${parseInt(v.slice(3, 5), 16)} · B ${parseInt(v.slice(5, 7), 16)}`;
+    }
+  };
+  el.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) { tab = +b.dataset.tab; render(); return; }
+    if (b.dataset.k) {
+      const k = b.dataset.k, v = b.dataset.v;
+      if (k === 'extras') draft.avatar.extras[v] = !draft.avatar.extras[v]; else draft.avatar[k] = v;
+      render(); return;
+    }
+    if (b.dataset.act === 'rnd') { draft.avatar = cleanAvatar(randomAvatar()); render(); return; }
+    if (b.dataset.act === 'cancel') { logbook(me); return; }
+    if (b.dataset.act === 'done') {
+      const nick = draft.nick.trim().replace(/\s+/g, ' ');
+      if (nick.length < 2) { $('#nickErr', el).textContent = 'Der Spitzname braucht mindestens 2 Zeichen.'; $('#nick', el).focus(); return; }
+      if (!me) me = newProfile(nick, draft.avatar);
+      else { me.nick = nick; me.avatar = cleanAvatar(draft.avatar); }
+      persist();
+      if (pendingCode && isOnline) joinGroup(pendingCode); else if (first) home(); else logbook(me);
+    }
+  };
+  show('s-setup');
+}
+
+// ---------- Basislager ----------
+function home() {
+  stopTimer(); G = null;
+  const s = me.stats, td = s.today && s.today.date === today() ? s.today.pts : 0;
+  const el = $('#s-home');
+  el.innerHTML = `
+  <div class="sky">
+    <div class="topbar"><div class="sign">${esc(GAME_NAME)}</div>${soundBtn()}</div>
+    <div style="margin-top:-30px">${scene({ labels: false, mh: 300 })}</div>
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <div><p class="mute" style="margin:0">Servus, ${esc(me.nick)}</p><h1 style="font-size:32px">Wie hoch kommst du heute?</h1></div>
+    <div class="stats">
+      <div class="stat"><small>Heute beste</small><b>${fmt(toMeters(td))} m</b></div>
+      <div class="stat"><small>Gipfelkreuze</small><b>${fmt(s.perlen)}</b></div>
+      <div class="stat"><small>Serie</small><b>${liveStreak(s)} ${liveStreak(s) === 1 ? 'Tag' : 'Tage'}</b></div>
+    </div>
+    <button class="btn" data-act="solo">Solo losklettern</button>
+    <div class="row">
+      <button class="btn2" data-act="create" style="flex:1.1">Seilschaft gründen</button>
+      <form class="row" id="joinF" style="flex:1;gap:6px">
+        <label for="code" style="position:absolute;left:-9999px">Raumcode</label>
+        <input id="code" class="field" inputmode="numeric" maxlength="4" placeholder="Code" autocomplete="off" style="min-height:48px;letter-spacing:.12em;text-align:center">
+        <button class="icon" style="background:var(--ink);color:#fff;border-radius:12px;width:48px;height:48px" aria-label="Raum beitreten">→</button>
+      </form>
+    </div>
+    ${isOnline ? '' : '<p class="empty" style="margin:0">Du bist gerade offline. Solo geht trotzdem, Rangliste und Seilschaft brauchen Internet.</p>'}
+  </div>${nav('home')}`;
+  const sv = $('svg.scene', el);
+  const t = td >= 600 ? 4 : td >= 450 ? 3 : td >= 300 ? 2 : td >= 150 ? 1 : 0;
+  const a = addActor(sv, me.avatar, me.nick, ...(td ? STATIONS[t] : START), true);
+  pose(a.g, 0, 20, -20);
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'solo') startSolo();
+    if (b.dataset.act === 'create') createGroup();
+  };
+  $('#joinF', el).onsubmit = (e) => {
+    e.preventDefault(); const c = $('#code', el).value.trim();
+    if (!/^\d{4}$/.test(c)) { toast('Der Raumcode hat 4 Ziffern.'); return; }
+    joinGroup(c);
+  };
+  show('s-home');
+}
+
+// ---------- Fragen auswählen ----------
+function pickQuestions(n) {
+  let recent = [];
+  try { recent = JSON.parse(localStorage.getItem('gq-recent')) || []; } catch (e) { /* egal */ }
+  let pool = Q.map((q) => q.id).filter((id) => !recent.includes(id));
+  if (pool.length < n) pool = Q.map((q) => q.id);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const pick = pool.slice(0, n);
+  try { localStorage.setItem('gq-recent', JSON.stringify([...pick, ...recent].slice(0, 28))); } catch (e) { /* egal */ }
+  return pick;
+}
+
+// ---------- Eine Frage ----------
+function startSolo() {
+  G = { mode: 'solo', qs: pickQuestions(ROUND_QUESTIONS), i: 0, items: [] };
+  ask();
+}
+function stopTimer() { cancelAnimationFrame(timer); timer = 0; }
+
+function altiSVG(meters) {
+  const top = 20, bot = 660, y = (m) => bot - Math.min(m, 8849) / 8849 * (bot - top);
+  const marks = MOUNTAINS.filter(([n]) => ['Brocken', 'Zugspitze', 'Matterhorn', 'Kilimandscharo', 'Everest'].includes(n));
+  return `<svg viewBox="0 0 84 680" preserveAspectRatio="xMidYMin meet" aria-label="Höhenmesser: ${fmt(meters)} Meter">
+    <path d="M42 ${top} V${bot}" stroke="#B9D3E6" stroke-width="8" stroke-linecap="round"/>
+    <path d="M42 ${y(meters)} V${bot}" stroke="#5B6878" stroke-width="8" stroke-linecap="round"/>
+    ${marks.map(([n, m]) => `<path d="M33 ${y(m)} h18" stroke="#13263B" stroke-width="2"/><text x="42" y="${y(m) - 16}" text-anchor="middle" font-family="Barlow, sans-serif" font-size="11" font-weight="700" fill="#13263B">${n === 'Kilimandscharo' ? 'Kilimand.' : n}</text><text x="42" y="${y(m) - 4}" text-anchor="middle" font-family="Barlow, sans-serif" font-size="11" fill="#4A5A6B">${fmt(m)}</text>`).join('')}
+    <circle cx="42" cy="${y(meters)}" r="11" fill="#F5C400" stroke="#13263B" stroke-width="3"/></svg>`;
+}
+
+function ask() {
+  const qid = G.qs[G.i], q = Q[qid], idx = IDX[qid];
+  const pts = G.items.reduce((a, b) => a + b.p, 0);
+  const el = $('#s-q');
+  el.innerHTML = `
+  <div class="qtop">
+    <button class="icon" data-act="quit" aria-label="Runde abbrechen">${ICON.x}</button>
+    <div class="dots" aria-label="Frage ${G.i + 1} von ${G.qs.length}">${G.qs.map((_, k) => `<i class="${k === G.i ? 'now' : ''}" style="${G.items[k] ? `background:${tierOf(G.items[k].t).color}` : ''}"></i>`).join('')}</div>
+    ${soundBtn()}
+  </div>
+  <div class="qbody">
+    <div class="alti">${altiSVG(toMeters(pts))}</div>
+    <div class="qmain">
+      <div class="row" style="justify-content:space-between">
+        <div class="disp" style="font-size:26px">${fmt(toMeters(pts))} m</div>
+        <div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#DCE5EC" stroke-width="10"/><circle id="arc" cx="50" cy="50" r="42" fill="none" stroke="#13263B" stroke-width="10" stroke-linecap="round" stroke-dasharray="263.9"/></svg><b id="secs">${SECONDS}</b></div>
+      </div>
+      <div><p class="mute" style="margin:0 0 6px;font-weight:600;font-size:14px">Frage ${G.i + 1} von ${G.qs.length} · ${esc(q.cat)}${G.mode === 'group' ? ' · Seilschaft' : ''}</p><h2 id="qText">${esc(q.q)}</h2></div>
+      <form id="ansF" style="display:flex;flex-direction:column;gap:10px">
+        <label for="ans" class="mute" style="font-weight:600;font-size:14px">Deine Antwort</label>
+        <input id="ans" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" style="border-color:var(--ink)">
+        <button class="btn">Antworten</button>
+      </form>
+      <p class="err" id="why"></p>
+      <div class="chips" id="tried"></div>
+      <p class="mute" style="margin:auto 0 0;font-size:14px">Je seltener deine Antwort, desto höher geht es. Die erste anerkannte Antwort zählt.</p>
+    </div>
+  </div>`;
+  const input = $('#ans', el), tried = [];
+  show('s-q'); setTimeout(() => input.focus(), 50);
+  el.onclick = (e) => { if (e.target.closest('[data-act="quit"]')) quitRound(); };
+  $('#ansF', el).onsubmit = (e) => {
+    e.preventDefault();
+    const v = input.value.trim(); if (!v) return;
+    const r = match(idx, v);
+    if (r && r.entry) { answered(r.entry); return; }
+    sfx.wrong();
+    input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
+    $('#why', el).textContent = r && r.reject ? r.reject : 'Nicht anerkannt. Weiter raten!';
+    tried.push(v); $('#tried', el).innerHTML = tried.slice(-8).map((t) => `<span>${esc(t)}</span>`).join('');
+    input.value = '';
+  };
+  const deadline = performance.now() + SECONDS * 1000;
+  let lastSec = SECONDS;
+  const tick = () => {
+    const left = Math.max(0, deadline - performance.now()), sec = Math.ceil(left / 1000);
+    $('#secs', el).textContent = sec;
+    $('#arc', el).style.strokeDashoffset = 263.9 * (1 - left / (SECONDS * 1000));
+    $('#ring', el).classList.toggle('low', left < 6000);
+    $('#arc', el).style.stroke = left < 6000 ? '#D7263D' : '#13263B';
+    if (sec !== lastSec) { lastSec = sec; if (sec <= 5 && sec > 0) sfx.tick(); }
+    if (left <= 0) { answered(null); return; }
+    timer = requestAnimationFrame(tick);
+  };
+  stopTimer(); timer = requestAnimationFrame(tick);
+}
+
+function quitRound() {
+  if (G && G.mode === 'group') { leaveGroup(); return; }
+  stopTimer(); home();
+}
+
+function answered(entry) {
+  stopTimer();
+  const qid = G.qs[G.i], q = Q[qid];
+  const t = entry ? entry.tier : -1;
+  const item = { q: q.q, cat: q.cat, a: entry ? entry.name : null, t, p: t >= 0 ? TIERS[t].pts : 0 };
+  G.items[G.i] = item;
+  if (G.mode === 'group') return groupAnswered(item);
+  reveal(item);
+}
+
+// ---------- Auflösung (Solo) ----------
+function tierList(qid, mineName, mineTier) {
+  const idx = IDX[qid];
+  return [4, 3, 2, 1, 0].map((t) => {
+    const ex = samples(idx, t, mineTier === t ? 3 : 4, mineName);
+    if (mineTier === t) ex.unshift(mineName);
+    return `<div class="tierrow ${mineTier === t ? 'me' : ''}"><span class="tdot" style="background:${TIERS[t].color}"></span><span style="flex:1;min-width:0"><b>${TIERS[t].name} · ${TIERS[t].pts}</b><div>${ex.map(esc).join(', ')}</div></span></div>`;
+  }).join('');
+}
+
+function reveal(item) {
+  const qid = G.qs[G.i], pts = G.items.reduce((a, b) => a + b.p, 0);
+  const before = toMeters(pts - item.p), now = toMeters(pts);
+  const passed = MOUNTAINS.filter(([, m]) => m > before && m <= now).pop();
+  const ti = tierOf(item.t);
+  const el = $('#s-rev');
+  el.innerHTML = `
+  <div class="sky" style="position:relative">${scene({ mh: 320 })}<div class="pill" style="position:absolute;left:12px;top:12px;font-size:14px">Frage ${G.i + 1} · ${esc(Q[qid].cat)}</div></div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:12px;flex:1">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h1 class="big confetti" style="color:${item.t === 4 ? '#B51F34' : item.t < 0 ? 'var(--mute)' : 'var(--ink)'}">${item.t < 0 ? 'Zeit abgelaufen' : ti.name + '!'}</h1>
+      <p style="margin:6px 0 0;font-size:17px">${item.a ? `Deine Antwort: <b>${esc(item.a)}</b>` : 'Diesmal kein Schritt nach oben.'}</p></div>
+      <div style="text-align:right"><div class="disp" style="font-size:34px">+${item.p}</div><div class="mute" style="white-space:nowrap">+${fmt(toMeters(item.p))} m</div></div>
+    </div>
+    ${passed ? `<div class="note">Jetzt auf ${fmt(now)} m: ${esc(passed[0])} überholt!</div>` : ''}
+    <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht! Diese hätte es auch gegeben:' : 'Diese Antworten hätte es auch gegeben:'}</p>${tierList(qid, item.a, item.t)}</div>
+    <button class="btn" id="next" style="margin-top:auto">${G.i + 1 < G.qs.length ? 'Weiter' : 'Zum Ergebnis'}</button>
+  </div>`;
+  show('s-rev');
+  const actor = addActor($('svg.scene', el), me.avatar, me.nick, ...START, true);
+  walk(actor, item.t);
+  $('#next', el).onclick = () => { G.i++; if (G.i < G.qs.length) ask(); else endSolo(); };
+  $('#next', el).focus({ preventScroll: true });
+}
+
+// ---------- Rundenende (Solo) ----------
+function shareText(items, title) {
+  const pts = items.reduce((a, b) => a + b.p, 0);
+  return `${GAME_NAME} ${title} ⛰️ ${pts} Punkte · ${fmt(toMeters(pts))} m\n${items.map((i) => tierOf(i.t).emoji).join('')}`;
+}
+function endSolo() {
+  const items = G.items, pts = items.reduce((a, b) => a + b.p, 0), m = toMeters(pts);
+  const news = applyRound(me.stats, items, { mode: 'solo' });
+  persist();
+  const passed = MOUNTAINS.filter(([, h]) => h <= m).pop();
+  const el = $('#s-end');
+  el.innerHTML = `
+  <div class="sky pad" style="text-align:center;padding-top:22px">
+    ${news.record ? '<div class="sign confetti" style="font-size:24px">Neuer Rekord!</div>' : ''}
+    <h1 style="font-size:34px;margin-top:10px">${pts >= 500 ? 'Fast am Gipfel der Welt!' : pts >= 300 ? 'Starker Aufstieg!' : 'Gut geklettert!'}</h1>
+    <div class="big" style="font-size:64px;margin-top:6px">${fmt(m)} m</div>
+    <p style="margin:4px 0 0;font-size:18px"><b>${pts} Punkte</b>${passed ? ` · höher als ${esc(passed[0])} (${fmt(passed[1])} m)` : ''}</p>
+    <div style="width:110px;height:220px;margin:10px auto 0" id="endAv">${avatarSVG(me.avatar)}</div>
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:14px">
+    <div class="list">${items.map((i, k) => `<div><span class="tdot" style="background:${tierOf(i.t).color}"></span><span style="flex:1;min-width:0"><span class="mute" style="font-size:14px">${esc(Q[G.qs[k]].q)}</span><br><b>${i.a ? esc(i.a) : '–'}</b></span><span style="text-align:right"><b style="font-size:13px;color:${tierOf(i.t).color === '#C5CED6' ? 'var(--mute)' : tierOf(i.t).color}">${tierOf(i.t).name}</b><br><b>+${i.p}</b></span></div>`).join('')}</div>
+    <pre id="share" style="white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:12px;margin:0;font:15px/1.5 ui-monospace,monospace">${esc(shareText(items, 'Solo'))}</pre>
+    <button class="btn2" id="cp">Ergebnis kopieren</button>
+    <button class="btn" id="again">Nochmal klettern</button>
+    <button class="btn2" data-go="home">Zurück ins Basislager</button>
+  </div>`;
+  $('#endAv svg', el).style.cssText = 'width:100%;height:100%';
+  pose($('#endAv', el), 0, pts >= 300 ? 150 : 20, pts >= 300 ? -150 : -20);
+  if (news.record || pts >= 300) sfx.summit();
+  $('#cp', el).onclick = (e) => copy(shareText(items, 'Solo'), e.currentTarget);
+  $('#again', el).onclick = startSolo;
+  show('s-end');
+}
+
+// ---------- Rangliste ----------
+let playersCache = { at: 0, list: [] };
+async function getPlayers(force) {
+  if (!isOnline) return [];
+  if (!force && Date.now() - playersCache.at < 20000) return playersCache.list;
+  const list = (await net.loadPlayers()).filter((p) => p && typeof p.nick === 'string');
+  playersCache = { at: Date.now(), list };
+  return list;
+}
+let rankTab = 0;
+async function rank() {
+  const el = $('#s-rank');
+  const head = `<div class="sky pad"><h1 style="font-size:36px">Rangliste</h1><p class="mute" style="margin:2px 0 12px" id="rkSub">Alle Kletterer</p>
+    <div class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['Heute', 'Gipfelkreuze', 'Siege'].map((t, i) => `<button data-t="${i}" class="${i === rankTab ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  el.innerHTML = `${head}<div class="pad grow" id="rkList"><p class="mute"><span class="spin"></span>&nbsp; Lade …</p></div>${nav('rank')}`;
+  show('s-rank');
+  el.onclick = (e) => {
+    const t = e.target.closest('[data-t]'); if (t) { rankTab = +t.dataset.t; rank(); return; }
+    const p = e.target.closest('[data-pid]'); if (p) { const pl = playersCache.list.find((x) => x.id === p.dataset.pid); if (pl) logbook(pl, true); }
+  };
+  if (!isOnline) { $('#rkList', el).innerHTML = '<p class="empty">Die Rangliste braucht eine Internetverbindung.</p>'; return; }
+  let list;
+  try { list = await getPlayers(); } catch (e) { $('#rkList', el).innerHTML = '<p class="empty">Die Rangliste konnte nicht geladen werden. Versuch es gleich nochmal.</p>'; return; }
+  const d = today();
+  const rows = list.map((p) => {
+    const s = p.stats || {};
+    const v = rankTab === 0 ? (s.today && s.today.date === d ? +s.today.pts || 0 : -1) : rankTab === 1 ? +s.perlen || 0 : +s.wins || 0;
+    return { p, v };
+  }).filter((r) => r.v >= 0).sort((a, b) => b.v - a.v);
+  $('#rkSub', el).textContent = rankTab === 0 ? 'Beste Solo-Runde von heute' : rankTab === 1 ? 'Gefundene Gipfelkreuze insgesamt' : 'Gewonnene Seilschaft-Spiele';
+  $('#rkList', el).innerHTML = rows.length ? `<div class="list">${rows.map((r, i) => `
+    <div class="${r.p.id === net.myId() ? 'me' : ''}"><button class="rowbtn" data-pid="${esc(r.p.id)}">
+      <span class="rk">${i + 1}</span><span class="av">${avatarSVG(r.p.avatar)}</span>
+      <span class="nm">${esc(r.p.nick)}${r.p.id === net.myId() ? ' (du)' : ''}</span>
+      <span class="vl">${rankTab === 0 ? fmt(toMeters(r.v)) + ' m' : fmt(r.v)}</span></button></div>`).join('')}</div>`
+    : `<p class="empty">${rankTab === 0 ? 'Heute ist noch niemand geklettert. Sei die oder der Erste!' : 'Noch keine Einträge.'}</p>`;
+  $$('.list .av svg', el).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+}
+
+// ---------- Logbuch ----------
+function logbook(p, other = false) {
+  const s = { ...(p.stats || {}) }, mine = !other;
+  const tiers = Array.isArray(s.tiers) ? s.tiers : [0, 0, 0, 0, 0, 0];
+  const totalA = tiers.reduce((a, b) => a + b, 0);
+  const avg = s.rounds ? Math.round(s.sumPts / s.rounds) : 0;
+  const st = strengths({ cat: s.cat || {} });
+  const best = s.best;
+  const buch = Array.isArray(s.buch) ? s.buch : [];
+  const dstr = (d) => { try { return new Date(d + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
+  const short = (d) => { const m = String(d).match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? `${+m[2]}.${+m[1]}.` : String(d); };
+  const el = $('#s-log');
+  el.innerHTML = `
+  <div class="sky pad row" style="gap:14px">
+    ${other ? `<button class="icon" data-go="rank" aria-label="Zurück">←</button>` : ''}
+    <div style="width:44px;height:88px;flex:none" id="lgAv">${avatarSVG(p.avatar)}</div>
+    <div class="grow"><h1 style="font-size:32px">${esc(p.nick)}</h1><p class="mute" style="margin:2px 0 0">Dabei seit ${esc(p.created ? new Date(p.created + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '?')}</p></div>
+    ${mine ? '<button class="pill" data-act="edit" style="font-size:14px">Avatar bearbeiten</button>' : ''}
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:22px;flex:1">
+    ${best ? `<section class="card"><div class="hd"><small>${mine ? 'Deine' : 'Die'} beste Runde aller Zeiten</small>
+      <div class="row" style="align-items:baseline;gap:12px"><span class="disp" style="font-size:38px">${best.pts} Punkte</span><span style="font-weight:600;font-size:18px;white-space:nowrap">${fmt(toMeters(best.pts))} m</span></div>
+      <div style="font-size:14px;color:#D9EEFB">${esc(dstr(best.date))} · Solo</div></div>
+      <div class="rec">${(best.items || []).map((i, k) => `<div><span class="mute" style="font-weight:700;font-size:14px">${k + 1}</span><span><span class="mute" style="font-size:14px">${esc(i.q)}</span><br><b>${i.a ? esc(i.a) : '–'}</b></span><span style="text-align:right"><b style="font-size:13px">${esc(tierOf(i.t).name)}</b><br><b>+${+i.p || 0}</b></span></div>`).join('')}</div></section>`
+      : `<p class="empty">${mine ? 'Spiel deine erste Solo-Runde, dann steht hier deine Rekordrunde.' : 'Noch keine Solo-Runde gespielt.'}</p>`}
+    <section><h2 style="font-size:26px;margin-bottom:10px">Statistik</h2>
+      <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="stat"><small>Solo-Runden</small><b>${fmt(s.rounds)}</b></div>
+        <div class="stat"><small>Durchschnitt</small><b>${fmt(avg)} P</b></div>
+        <div class="stat"><small>Gipfelkreuze</small><b>${fmt(s.perlen)}</b></div>
+        <div class="stat"><small>Serie (Rekord ${fmt(s.bestStreak)})</small><b>${liveStreak(s)} ${liveStreak(s) === 1 ? 'Tag' : 'Tage'}</b></div>
+        <div class="stat"><small>Seilschaft-Spiele</small><b>${fmt(s.groupGames)}</b></div>
+        <div class="stat"><small>Seilschaft-Siege</small><b>${fmt(s.wins)}</b></div>
+      </div></section>
+    <section><h2 style="font-size:26px;margin-bottom:10px">Wo ${mine ? 'deine' : 'die'} Antworten landen</h2>
+      ${totalA ? `<div class="bars">${[4, 3, 2, 1, 0, -1].map((t) => { const n = tiers[t < 0 ? 5 : t] || 0, pc = Math.round(n / totalA * 100); return `<div><b style="font-size:15px">${tierOf(t).name}</b><span class="tr"><i style="width:${pc}%;background:${tierOf(t).color}"></i></span><b style="text-align:right">${pc}%</b></div>`; }).join('')}</div>` : '<p class="empty">Noch keine Antworten.</p>'}
+      ${st ? `<p style="margin:10px 0 0">Stärkstes Thema: <b>${esc(st.best)}</b> · Schwächstes: <b>${esc(st.worst)}</b></p>` : ''}</section>
+    <section><h2 style="font-size:26px">Gipfelbuch</h2><p class="mute" style="margin:2px 0 10px">Alle Gipfelkreuze, also die seltensten Antworten</p>
+      ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
+      ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
+  </div>${nav('log')}`;
+  $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
+  el.onclick = (e) => {
+    if (e.target.closest('[data-act="edit"]')) setup(false);
+    if (e.target.closest('#allBuch')) {
+      $('#buch', el).innerHTML = buch.map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('');
+      e.target.remove();
+    }
+  };
+  show('s-log');
+}
+
+// ---------- Seilschaft ----------
+let R = null; // { code, host, room, unsub, key, items, hostT, applied }
+const safeNick = (p) => (p && typeof p.nick === 'string' ? p.nick.slice(0, 16) : '?');
+
+async function createGroup() {
+  if (!isOnline) { toast('Für die Seilschaft brauchst du Internet.'); return; }
+  for (let i = 0; i < 5; i++) {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    try { if (await net.createRoom(code, me)) { enterRoom(code); return; } }
+    catch (e) { console.warn(e); toast('Der Raum konnte nicht erstellt werden.'); return; }
+  }
+  toast('Kein freier Raumcode gefunden. Versuch es nochmal.');
+}
+async function joinGroup(code) {
+  if (!isOnline) { toast('Für die Seilschaft brauchst du Internet.'); home(); return; }
+  try {
+    const err = await net.joinRoom(code, me);
+    if (err) { toast(err); home(); return; }
+    enterRoom(code);
+  } catch (e) { console.warn(e); toast('Beitreten hat nicht geklappt.'); home(); }
+}
+function enterRoom(code) {
+  R = { code, room: null, key: '', items: [], applied: false };
+  G = null;
+  R.unsub = net.watchRoom(code, onRoom);
+}
+function leaveGroup() {
+  stopTimer();
+  if (R) {
+    if (R.unsub) R.unsub();
+    clearTimeout(R.hostT);
+    const wasHost = R.room && R.room.host === net.myId();
+    if (wasHost && R.room.state !== 'end') net.deleteRoom(R.code).catch(() => {}); else net.leaveRoom(R.code).catch(() => {});
+  }
+  R = null; G = null; home();
+}
+// Gesamtpunkte werden aus den Antworten berechnet (eine Quelle, kann nicht durcheinanderkommen)
+function totalsFrom(room, upto) {
+  const t = {}, ans = room.answers || {};
+  for (let i = 0; i <= upto; i++) for (const [id, a] of Object.entries(ans[i] || {})) t[id] = (t[id] || 0) + Math.min(100, Math.max(0, +(a && a.p) || 0));
+  return t;
+}
+const playersOf = (room, upto = 99) => { const t = totalsFrom(room, upto); return Object.entries(room.players || {}).map(([id, p]) => ({ id, nick: safeNick(p), avatar: p.avatar, total: t[id] || 0 })); };
+
+function onRoom(room) {
+  if (!R) return;
+  if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; home(); return; }
+  R.room = room;
+  const isHost = room.host === net.myId();
+  const key = `${room.state}:${room.qIndex}`;
+  const fresh = key !== R.key; R.key = key;
+  if (room.state === 'lobby') return lobby(room, isHost);
+  const qi = +room.qIndex;
+  const qIds = Array.isArray(room.qIds) ? room.qIds.map(Number).filter((n) => Q[n]) : [];
+  if (room.state === 'q') {
+    const mine = room.answers && room.answers[qi] && room.answers[qi][net.myId()];
+    if (fresh && !mine) {
+      G = { mode: 'group', qs: qIds, i: qi, items: R.items };
+      ask();
+    } else if (mine) waitScreen(room, qi);
+    if (isHost) hostCheck(room, qi);
+    return;
+  }
+  if (room.state === 'r') { stopTimer(); if (fresh) groupReveal(room, qi, isHost, qIds); else updateRevealButtons(room, isHost); return; }
+  if (room.state === 'end' && fresh) groupEnd(room);
+}
+
+function lobby(room, isHost) {
+  const el = $('#s-lobby'), ps = playersOf(room);
+  const link = `${location.origin}${location.pathname}#raum-${R.code}`;
+  el.innerHTML = `
+  <div class="sky pad" style="text-align:center">
+    <div class="row" style="justify-content:space-between"><button class="icon" data-act="leave" aria-label="Raum verlassen">${ICON.x}</button><b>Seilschaft</b>${soundBtn()}</div>
+    <p class="mute" style="margin:14px 0 0">Raumcode</p><div class="code">${esc(R.code)}</div>
+    <button class="pill" id="cpLink" style="margin-top:6px">Einladungslink kopieren</button>
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:12px;flex:1">
+    <h2 style="font-size:24px">${ps.length} ${ps.length === 1 ? 'Kletterer' : 'Kletterer'} im Basislager</h2>
+    <div class="list">${ps.map((p) => `<div class="${p.id === net.myId() ? 'me' : ''}"><span class="av">${avatarSVG(p.avatar)}</span><span class="nm">${esc(p.nick)}${p.id === room.host ? ' · Gründer' : ''}</span></div>`).join('')}</div>
+    <p class="mute" style="margin:0">7 Fragen, 30 Sekunden pro Frage. Alle bekommen die gleichen Fragen. Wer am Ende am höchsten ist, gewinnt.</p>
+    <div style="margin-top:auto">${isHost ? `<button class="btn" data-act="go">Aufstieg starten (${ps.length})</button>` : '<p class="empty" style="text-align:center"><span class="spin"></span>&nbsp; Warte, bis der Gründer startet …</p>'}</div>
+  </div>`;
+  $$('.list .av svg', el).forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+  el.onclick = (e) => {
+    if (e.target.closest('[data-act="leave"]')) leaveGroup();
+    if (e.target.closest('#cpLink')) copy(link, e.target.closest('#cpLink'));
+    if (e.target.closest('[data-act="go"]')) {
+      const qIds = pickQuestions(ROUND_QUESTIONS);
+      net.hostUpdate(R.code, { state: 'q', qIndex: 0, qIds, answers: null });
+    }
+  };
+  if ($('#s-lobby').classList.contains('on') === false) show('s-lobby');
+}
+
+function groupAnswered(item) {
+  R.items[G.i] = item;
+  const total = R.items.reduce((a, b) => a + (b ? b.p : 0), 0);
+  net.sendAnswer(R.code, G.i, { a: item.a, t: item.t, p: item.p }).catch((e) => console.warn(e));
+  net.setMyTotal(R.code, total).catch(() => {});
+  if (item.t >= 0) sfx.ok(item.t); else sfx.timeout();
+  if (R.room) waitScreen(R.room, G.i);
+}
+
+function waitScreen(room, qi) {
+  const ps = playersOf(room), ans = (room.answers && room.answers[qi]) || {};
+  const done = ps.filter((p) => ans[p.id]).length;
+  const el = $('#s-wait');
+  el.innerHTML = `<div class="sky pad grow" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px">
+    <h1 style="font-size:34px">Antwort ist raus!</h1>
+    <p style="margin:0;font-size:18px">${done} von ${ps.length} haben geantwortet</p>
+    <div class="row" style="flex-wrap:wrap;justify-content:center;gap:14px">${ps.map((p) => `<div style="text-align:center;opacity:${ans[p.id] ? 1 : .45}"><div style="width:40px;height:80px;margin:auto">${avatarSVG(p.avatar)}</div><small style="font-weight:700">${esc(p.nick)}</small></div>`).join('')}</div>
+    <p class="mute"><span class="spin"></span>&nbsp; Gleich geht es los …</p>
+    <button class="btn2" data-act="leave" style="max-width:240px">Raum verlassen</button></div>`;
+  $$('#s-wait svg.avatar').forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+  el.onclick = (e) => { if (e.target.closest('[data-act="leave"]')) leaveGroup(); };
+  if (!$('#s-wait').classList.contains('on')) { stopTimer(); show('s-wait'); }
+}
+
+function hostCheck(room, qi) {
+  const ps = playersOf(room), ans = (room.answers && room.answers[qi]) || {};
+  if (ps.length && ps.every((p) => ans[p.id])) { clearTimeout(R.hostT); net.hostUpdate(R.code, { state: 'r' }); return; }
+  if (R.hostFor !== qi) {
+    R.hostFor = qi; clearTimeout(R.hostT);
+    R.hostT = setTimeout(() => { if (R && R.room && R.room.state === 'q' && +R.room.qIndex === qi) net.hostUpdate(R.code, { state: 'r' }); }, (SECONDS + 4) * 1000);
+  }
+}
+
+function groupReveal(room, qi, isHost, qIds) {
+  const ps = playersOf(room, qi), ans = (room.answers && room.answers[qi]) || {};
+  const q = Q[qIds[qi]];
+  const rows = ps.map((p) => { const a = ans[p.id] || {}; const t = Number.isInteger(a.t) && a.t >= -1 && a.t <= 4 ? a.t : -1; return { ...p, a: typeof a.a === 'string' ? a.a : null, t, pts: t >= 0 ? TIERS[t].pts : 0 }; })
+    .sort((a, b) => b.t - a.t);
+  const el = $('#s-rev');
+  el.innerHTML = `
+  <div class="sky">${scene({ mh: 330 })}</div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:8px;flex:1">
+    <p class="mute" style="margin:0;font-weight:600;font-size:14px">Seilschaft · Raum ${esc(R.code)} · Frage ${qi + 1} von ${qIds.length}</p>
+    <h2 style="font-size:28px">${esc(q ? q.q : '')}</h2>
+    <div class="list">${rows.map((r) => `<div class="${r.id === net.myId() ? 'me' : ''}"><span class="tdot" style="background:${tierOf(r.t).color}"></span><span style="flex:1;min-width:0"><b>${esc(r.nick)}</b><br><span class="mute">${r.a ? esc(r.a) : 'keine Antwort'}</span></span><span style="text-align:right"><b style="font-size:14px">${esc(tierOf(r.t).name)} +${r.pts}</b><br><span class="mute" style="font-size:13px;white-space:nowrap">${fmt(toMeters(r.total))} m gesamt</span></span></div>`).join('')}</div>
+    <div id="revBtn" style="margin-top:auto;padding-top:8px"></div>
+  </div>`;
+  show('s-rev');
+  const sv = $('svg.scene', el);
+  const offs = [0, -12, 12, -22, 22, -6, 6, -16, 16];
+  const byTier = {};
+  rows.forEach((r) => {
+    const n = byTier[r.t] = (byTier[r.t] || 0) + 1;
+    const dx = offs[(n - 1) % offs.length];
+    const a = addActor(sv, r.avatar, r.nick, START[0] + dx, START[1], r.id === net.myId());
+    walk(a, r.t, dx, r.id === net.myId());
+  });
+  updateRevealButtons(room, isHost);
+}
+function updateRevealButtons(room, isHost) {
+  const box = $('#revBtn'); if (!box) return;
+  const qi = +room.qIndex, last = qi + 1 >= (room.qIds || []).length;
+  box.innerHTML = isHost ? `<button class="btn" id="hostNext">${last ? 'Zum Endergebnis' : `Weiter zu Frage ${qi + 2}`}</button>`
+    : '<p class="empty" style="text-align:center;margin:0"><span class="spin"></span>&nbsp; Der Gründer macht gleich weiter …</p>';
+  const b = $('#hostNext');
+  if (b) b.onclick = () => { b.disabled = true; net.hostUpdate(R.code, last ? { state: 'end' } : { state: 'q', qIndex: qi + 1 }); };
+}
+
+function groupEnd(room) {
+  stopTimer();
+  const ps = playersOf(room).sort((a, b) => b.total - a.total);
+  const top = ps.length ? ps[0].total : 0;
+  const meP = ps.find((p) => p.id === net.myId());
+  const won = !!meP && meP.total === top && top > 0;
+  if (!R.applied) {
+    R.applied = true;
+    const items = R.items.filter(Boolean);
+    if (items.length) { applyRound(me.stats, items, { mode: 'group', won }); persist(); }
+  }
+  if (won) sfx.summit();
+  const el = $('#s-gend');
+  el.innerHTML = `
+  <div class="sky pad" style="text-align:center">
+    <h1 style="font-size:36px">${won ? 'Ihr steht oben, und du ganz vorne!' : 'Aufstieg geschafft!'}</h1>
+    <div class="row" style="justify-content:center;align-items:flex-end;gap:10px;margin-top:14px">${ps.slice(0, 3).map((p, i) => `<div style="text-align:center;order:${[1, 0, 2][i]}"><div style="width:${i ? 40 : 54}px;height:${i ? 80 : 108}px;margin:auto">${avatarSVG(p.avatar)}</div><b>${esc(p.nick)}</b><div class="disp" style="background:${['#D7263D', '#5B6878', '#8FA6BA'][i]};color:#fff;width:${i ? 84 : 100}px;height:${[70, 48, 34][i]}px;display:grid;place-items:center;font-size:26px;border-radius:8px 8px 0 0;margin-top:4px">${i + 1}</div></div>`).join('')}</div>
+  </div>
+  <div class="pad" style="display:flex;flex-direction:column;gap:12px">
+    <div class="list">${ps.map((p, i) => `<div class="${p.id === net.myId() ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(p.nick)}</span><span class="vl">${fmt(toMeters(p.total))} m · ${p.total} P</span></div>`).join('')}</div>
+    <pre style="white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:12px;margin:0;font:15px/1.5 ui-monospace,monospace">${esc(shareText(R.items.filter(Boolean), 'Seilschaft'))}</pre>
+    <button class="btn2" id="cpG">Ergebnis kopieren</button>
+    <button class="btn" data-act="leave">Zurück ins Basislager</button>
+  </div>`;
+  $$('#s-gend svg.avatar').forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
+  $$('#s-gend svg.avatar').forEach((s, i) => { if (i === 0) pose(s, 0, 150, -150); });
+  el.onclick = (e) => {
+    if (e.target.closest('#cpG')) copy(shareText(R.items.filter(Boolean), 'Seilschaft'), e.target.closest('#cpG'));
+    if (e.target.closest('[data-act="leave"]')) leaveGroup();
+  };
+  show('s-gend');
+}
+
+boot();
+}

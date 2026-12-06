@@ -1,0 +1,113 @@
+// Avatar als SVG. Arme und Beine sind eigene Gruppen, damit sie beim Laufen schwingen.
+
+export const DEFAULT_AVATAR = {
+  groesse: 'mittel', statur: 'normal', haut: '#EBC09F', frisur: 'kurz', haar: '#5A3825',
+  kopf: 'keine', jacke: '#D7263D', hose: '#2D3748', schuhtyp: 'wander', schuh: '#7A4A1E',
+  extras: { rucksack: true }
+};
+
+export const OPTIONS = {
+  groesse: ['Größe', 'txt', [['klein', 'Klein'], ['mittel', 'Mittel'], ['gross', 'Groß']]],
+  statur: ['Statur', 'txt', [['schmal', 'Schmal'], ['normal', 'Normal'], ['breit', 'Breit']]],
+  haut: ['Hautfarbe', 'col', ['#F6D7C3', '#EBC09F', '#D6A07A', '#B07A52', '#8A5A3A', '#5E3B26']],
+  frisur: ['Frisur', 'txt', [['kurz', 'Kurz'], ['lang', 'Lang'], ['zopf', 'Zopf'], ['locken', 'Locken'], ['dutt', 'Dutt'], ['glatze', 'Glatze']]],
+  haar: ['Haarfarbe', 'col', ['#1F1A17', '#5A3825', '#9A6B3E', '#E3C27A', '#B5502E', '#B8B8B8', '#3C6FD1', '#D64C8C']],
+  kopf: ['Kopfbedeckung', 'txt', [['keine', 'Keine'], ['muetze', 'Mütze'], ['helm', 'Kletterhelm'], ['cap', 'Cap']]],
+  jacke: ['Jacke', 'col', ['#D7263D', '#F5C400', '#F07B2E', '#2D6DB5', '#1E9C9A', '#3F8E4A', '#6B4FA0', '#22262B']],
+  hose: ['Hose', 'col', ['#2D3748', '#3B5B8C', '#6B5B45', '#4E5D3A', '#9AA5B1']],
+  schuhtyp: ['Schuhe', 'txt', [['wander', 'Wanderschuhe'], ['sneaker', 'Sneaker'], ['stiefel', 'Stiefel']]],
+  schuh: ['Schuhfarbe', 'col', ['#7A4A1E', '#22262B', '#D7263D', '#2D6DB5', '#F2F2F2']],
+  extras: ['Extras (mehrere möglich)', 'multi', [['rucksack', 'Rucksack'], ['stoecke', 'Wanderstöcke'], ['brille', 'Brille'], ['sonnenbrille', 'Sonnenbrille'], ['bart', 'Bart'], ['schal', 'Schal']]]
+};
+export const EDITOR_TABS = [['Körper', ['groesse', 'statur', 'haut']], ['Haare', ['frisur', 'haar']], ['Kleidung', ['kopf', 'jacke', 'hose']], ['Extras', ['schuhtyp', 'schuh', 'extras']]];
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const pick = (v, allowed, d) => (allowed.includes(v) ? v : d);
+
+// Daten von anderen Spielern sind nicht vertrauenswürdig: nur bekannte Werte durchlassen
+export function cleanAvatar(c) {
+  const d = DEFAULT_AVATAR, o = c && typeof c === 'object' ? c : {};
+  const col = (v, def) => (typeof v === 'string' && HEX.test(v) ? v : def);
+  const ids = (k) => OPTIONS[k][2].map((x) => x[0]);
+  const ex = {};
+  for (const k of ids('extras')) ex[k] = !!(o.extras && o.extras[k]);
+  return {
+    groesse: pick(o.groesse, ids('groesse'), d.groesse), statur: pick(o.statur, ids('statur'), d.statur),
+    haut: col(o.haut, d.haut), frisur: pick(o.frisur, ids('frisur'), d.frisur), haar: col(o.haar, d.haar),
+    kopf: pick(o.kopf, ids('kopf'), d.kopf), jacke: col(o.jacke, d.jacke), hose: col(o.hose, d.hose),
+    schuhtyp: pick(o.schuhtyp, ids('schuhtyp'), d.schuhtyp), schuh: col(o.schuh, d.schuh), extras: ex
+  };
+}
+
+export function randomAvatar() {
+  const r = (a) => a[Math.floor(Math.random() * a.length)];
+  const c = {};
+  for (const [k, [, type, opts]] of Object.entries(OPTIONS)) {
+    if (type === 'col') c[k] = r(opts);
+    else if (type === 'txt') c[k] = r(opts)[0];
+  }
+  c.extras = {};
+  for (const [k] of OPTIONS.extras[2]) c.extras[k] = Math.random() < 0.3;
+  return c;
+}
+
+// Liefert den inneren SVG-Inhalt (viewBox 0 0 120 240). Füße stehen bei (60, 234).
+export function avatarInner(cfg) {
+  const c = cleanAvatar(cfg), ex = c.extras;
+  const sy = { klein: 0.88, mittel: 1, gross: 1.1 }[c.groesse];
+  const sx = { schmal: 0.86, normal: 1, breit: 1.2 }[c.statur];
+  const body = `translate(60 234) scale(${sx} ${sy}) translate(-60 -234)`;
+  const head = `translate(0 ${(-168 * (sy - 1)).toFixed(1)})`;
+  const sole = c.schuhtyp === 'sneaker' ? '#F2F2F2' : '#2A2018';
+  const shoe = (x) => c.schuhtyp === 'stiefel'
+    ? `<rect x="${x - 2}" y="204" width="16" height="26" rx="3" fill="${c.schuh}"/><rect x="${x - 3}" y="230" width="20" height="4" rx="2" fill="${sole}"/>`
+    : c.schuhtyp === 'sneaker'
+      ? `<rect x="${x - 5}" y="222" width="19" height="9" rx="4.5" fill="${c.schuh}"/><rect x="${x - 6}" y="230" width="21" height="4" rx="2" fill="${sole}"/>`
+      : `<rect x="${x - 6}" y="220" width="21" height="12" rx="5" fill="${c.schuh}"/><rect x="${x - 7}" y="230" width="22" height="4" rx="2" fill="${sole}"/>`;
+  const pole = (x2) => (ex.stoecke ? `<path d="M0 0 L${x2} 90" stroke="#5B6878" stroke-width="2.6" stroke-linecap="round" transform="translate(0 0)"/>` : '');
+  const hasHat = c.kopf !== 'keine';
+  const topHair = ['kurz', 'lang', 'zopf', 'dutt'].includes(c.frisur) || (hasHat && c.frisur === 'locken');
+  return `
+<g transform="${body}">
+  ${ex.rucksack ? '<rect x="34" y="86" width="52" height="52" rx="9" fill="#A8692E"/>' : ''}
+  <g class="lg l"><rect x="46" y="140" width="13" height="86" rx="3" fill="${c.hose}"/>${shoe(46)}</g>
+  <g class="lg r"><rect x="61" y="140" width="13" height="86" rx="3" fill="${c.hose}"/>${shoe(61)}</g>
+  <rect x="55" y="64" width="10" height="16" fill="${c.haut}"/>
+  <g class="am l"><rect x="29" y="84" width="11" height="58" rx="5.5" fill="${c.jacke}"/><circle cx="34.5" cy="144" r="5.5" fill="${c.haut}"/><g transform="translate(34.5 144)">${pole(-10)}</g></g>
+  <g class="am r"><rect x="80" y="84" width="11" height="58" rx="5.5" fill="${c.jacke}"/><circle cx="85.5" cy="144" r="5.5" fill="${c.haut}"/><g transform="translate(85.5 144)">${pole(10)}</g></g>
+  <path d="M38 84 Q60 72 82 84 L83 148 L37 148Z" fill="${c.jacke}"/>
+  <path d="M60 78 V148" stroke="#000" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M37 132 H83" stroke="#000" stroke-opacity=".12" stroke-width="4"/>
+  ${ex.rucksack ? '<g stroke="#7A4A1E" stroke-width="4" stroke-linecap="round"><path d="M47 80 V122"/><path d="M73 80 V122"/></g>' : ''}
+  ${ex.schal ? '<path d="M48 72 Q60 82 72 72 L73 80 Q60 90 47 80Z M64 82 L70 104 L63 105 L58 84Z" fill="#F5C400"/>' : ''}
+</g>
+<g class="hd" transform="${head}">
+  ${c.frisur === 'lang' ? `<path d="M41 46 Q38 80 45 94 L75 94 Q82 80 79 46Z" fill="${c.haar}"/>` : ''}
+  ${c.frisur === 'zopf' ? `<path d="M76 44 Q92 52 86 84 Q80 70 74 56Z" fill="${c.haar}"/>` : ''}
+  ${c.frisur === 'dutt' && !hasHat ? `<circle cx="60" cy="27" r="9" fill="${c.haar}"/>` : ''}
+  <circle cx="43" cy="51" r="4" fill="${c.haut}"/><circle cx="77" cy="51" r="4" fill="${c.haut}"/>
+  <circle cx="60" cy="50" r="17.5" fill="${c.haut}"/>
+  ${topHair && !hasHat ? `<path d="M42 49 Q42 30 60 30 Q78 30 78 49 Q73 38 60 38 Q47 38 42 49Z" fill="${c.haar}"/>` : ''}
+  ${c.frisur === 'locken' && !hasHat ? `<g fill="${c.haar}"><circle cx="45" cy="42" r="6"/><circle cx="51" cy="34" r="6.5"/><circle cx="60" cy="31" r="7"/><circle cx="69" cy="34" r="6.5"/><circle cx="75" cy="42" r="6"/><circle cx="43" cy="50" r="4.5"/><circle cx="77" cy="50" r="4.5"/></g>` : ''}
+  ${hasHat && c.frisur !== 'glatze' ? `<path d="M42 49 Q42 44 46 42 L74 42 Q78 44 78 49Z" fill="${c.haar}"/>` : ''}
+  <circle cx="54" cy="50" r="1.9" fill="#13263B"/><circle cx="66" cy="50" r="1.9" fill="#13263B"/>
+  <path class="mouth" d="M55 58 Q60 62 65 58" fill="none" stroke="#13263B" stroke-width="1.6" stroke-linecap="round"/>
+  ${ex.bart ? `<path d="M46 52 Q47 69 60 70 Q73 69 74 52 Q68 62 60 61 Q52 62 46 52Z" fill="${c.haar}"/>` : ''}
+  ${ex.brille ? '<g fill="none" stroke="#13263B" stroke-width="1.6"><circle cx="54" cy="50" r="5"/><circle cx="66" cy="50" r="5"/><path d="M59 50 H61"/></g>' : ''}
+  ${ex.sonnenbrille ? '<rect x="46" y="46" width="28" height="8" rx="3.5" fill="#13263B"/>' : ''}
+  ${c.kopf === 'muetze' ? `<path d="M41 46 Q41 26 60 26 Q79 26 79 46Z" fill="${c.jacke}"/><rect x="40" y="41" width="40" height="8" rx="4" fill="#fff" fill-opacity=".55"/><circle cx="60" cy="24" r="5.5" fill="#fff"/>` : ''}
+  ${c.kopf === 'helm' ? '<path d="M40 46 Q40 27 60 27 Q80 27 80 46Z" fill="#F5C400" stroke="#B08A00" stroke-width="1.5"/><path d="M44 46 Q50 66 60 67 Q70 66 76 46" fill="none" stroke="#13263B" stroke-width="1.4"/>' : ''}
+  ${c.kopf === 'cap' ? `<path d="M42 43 Q42 28 60 28 Q78 28 78 43Z" fill="${c.jacke}"/><ellipse cx="60" cy="43" rx="22" ry="3.5" fill="${c.jacke}"/><ellipse cx="60" cy="43" rx="22" ry="3.5" fill="#000" fill-opacity=".2"/>` : ''}
+</g>`;
+}
+
+export function avatarSVG(cfg, cls = '') {
+  return `<svg class="avatar ${cls}" viewBox="0 0 120 240" aria-hidden="true">${avatarInner(cfg)}</svg>`;
+}
+
+// Pose setzen: Winkel für Beine und Arme (Grad). Drehpunkte: Hüfte und Schultern.
+export function pose(root, legA, armA, armB = -armA) {
+  const set = (sel, a, cx, cy) => root.querySelectorAll(sel).forEach((g) => g.setAttribute('transform', `rotate(${a.toFixed(1)} ${cx} ${cy})`));
+  set('.lg.l', legA, 52, 142); set('.lg.r', -legA, 68, 142);
+  set('.am.l', armA, 34.5, 88); set('.am.r', armB, 85.5, 88);
+}
