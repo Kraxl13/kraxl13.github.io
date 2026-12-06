@@ -1,6 +1,6 @@
 // Verbindung zu Firebase: anonyme Anmeldung, Spielerprofile (Firestore) und Live-Räume (Realtime Database).
 // Wenn Firebase nicht erreichbar ist, läuft das Spiel offline weiter (nur Solo, lokale Statistik).
-import { firebaseConfig } from './config.js?v=202612062308';
+import { firebaseConfig } from './config.js?v=202612062310';
 
 const V = '12.19.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
@@ -132,12 +132,14 @@ export async function createRoom(code, me) {
   return true;
 }
 
-export async function joinRoom(code, me) {
+// rejoin: Man war schon in diesem Raum (z. B. nach Neuladen) und darf auch in ein laufendes Spiel zurück.
+export async function joinRoom(code, me, rejoin = false) {
   const { db } = F;
   const snap = await db.get(r(`rooms/${code}`));
-  if (!snap.exists()) return 'Diesen Raum gibt es nicht.';
+  if (!snap.exists()) return rejoin ? 'Deine Seilschaft gibt es nicht mehr.' : 'Diesen Raum gibt es nicht.';
   const room = snap.val();
-  if (room.state !== 'lobby' && !(room.players && room.players[uid])) return 'Das Spiel in diesem Raum läuft schon.';
+  if (rejoin && room.state === 'end') return 'Deine Seilschaft ist schon zu Ende.';
+  if (room.state !== 'lobby' && !rejoin && !(room.players && room.players[uid])) return 'Das Spiel in diesem Raum läuft schon.';
   await db.set(r(`rooms/${code}/players/${uid}`), { nick: me.nick, avatar: me.avatar, total: 0, at: Date.now() });
   db.onDisconnect(r(`rooms/${code}/players/${uid}`)).remove();
   return null;

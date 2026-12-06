@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062308';
-import { buildIndex, match, norm } from './match.js?v=202612062308';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062308';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062308';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062308';
-import * as net from './net.js?v=202612062308';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062310';
+import { buildIndex, match, norm } from './match.js?v=202612062310';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062310';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062310';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062310';
+import * as net from './net.js?v=202612062310';
 
 {
 // ---------- Hilfen ----------
@@ -239,6 +239,7 @@ async function boot() {
   if (code) history.replaceState(null, '', location.pathname);
   if (!me) { if (isOnline) welcome(code); else offlineScreen(code); }
   else if (code && isOnline) joinGroup(code);
+  else if (isOnline && savedRoom()) joinGroup(savedRoom(), true);
   else home();
 }
 const fromRemote = (r) => ({ nick: r.nick, avatar: cleanAvatar(r.avatar), created: r.created || today(), stats: { ...r.stats }, uid: net.myId() });
@@ -1152,16 +1153,37 @@ async function createGroup() {
   toast('Kein freier Raumcode gefunden. Versuch es nochmal.');
   return false;
 }
-async function joinGroup(code) {
+async function joinGroup(code, rejoin = false) {
   if (!isOnline) { toast('Für die Seilschaft brauchst du Internet.'); home(); return; }
   try {
-    const err = await net.joinRoom(code, me);
-    if (err) { toast(err); home(); return; }
+    const err = await net.joinRoom(code, me, rejoin);
+    if (err) { if (rejoin) forgetRoom(); toast(err); home(); return; }
     enterRoom(code);
-  } catch (e) { console.warn(e); toast('Beitreten hat nicht geklappt.'); home(); }
+    if (rejoin) toast('Du bist zurück in deiner Seilschaft!');
+  } catch (e) { console.warn(e); if (rejoin) forgetRoom(); toast('Beitreten hat nicht geklappt.'); home(); }
+}
+// Der aktuelle Raum wird auf dem Gerät gemerkt, damit man nach dem Neuladen zurückkommt
+const ROOM_KEY = 'gq-room';
+function rememberRoom(code) { try { localStorage.setItem(ROOM_KEY, JSON.stringify({ code, at: Date.now() })); } catch (e) { /* egal */ } }
+function forgetRoom() { try { localStorage.removeItem(ROOM_KEY); } catch (e) { /* egal */ } }
+function savedRoom() {
+  try { const v = JSON.parse(localStorage.getItem(ROOM_KEY)); if (v && /^\d{4}$/.test(v.code) && Date.now() - v.at < 3 * 3600e3) return v.code; } catch (e) { /* egal */ }
+  return null;
+}
+// Nach dem Zurückkommen: eigene Antworten aus dem Raum wiederherstellen (für Punkte und Statistik)
+function restoreItems(room, qIds) {
+  const ans = room.answers || {};
+  qIds.forEach((qid, i) => {
+    const a = ans[i] && ans[i][net.myId()];
+    if (a && !R.items[i] && Q[qid]) {
+      const t = Number.isInteger(a.t) && a.t >= -1 && a.t <= 4 ? a.t : -1;
+      R.items[i] = { q: Q[qid].q, cat: Q[qid].cat, a: typeof a.a === 'string' ? a.a : null, t, p: t >= 0 ? TIERS[t].pts : 0 };
+    }
+  });
 }
 function enterRoom(code) {
   R = { code, room: null, key: '', items: [], applied: false, invited: new Set() };
+  rememberRoom(code);
   G = null;
   ensureSocial();
   net.setPresenceRoom(code);
@@ -1177,6 +1199,7 @@ function leaveGroup() {
     if (wasHost && R.room.state !== 'end') net.deleteRoom(R.code).catch(() => {}); else net.leaveRoom(R.code).catch(() => {});
   }
   R = null; G = null;
+  forgetRoom();
   if (isOnline) net.setPresenceRoom(null);
   home();
 }
@@ -1209,7 +1232,7 @@ function hostOf(room) {
 }
 function onRoom(room) {
   if (!R) return;
-  if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; net.setPresenceRoom(null); home(); return; }
+  if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; forgetRoom(); net.setPresenceRoom(null); home(); return; }
   R.room = room;
   const isHost = hostOf(room) === net.myId();
   console.info('[Seilschaft]', `Raum ${R.code}`, `Status ${room.state}`, `Frage ${+room.qIndex + 1}`, `Gründer ${room.host}`, `schaltet weiter: ${hostOf(room)}`, `ich: ${net.myId()}`,
@@ -1219,6 +1242,7 @@ function onRoom(room) {
   if (room.state === 'lobby') return lobby(room, isHost);
   const qi = +room.qIndex;
   const qIds = Array.isArray(room.qIds) ? room.qIds.map(Number).filter((n) => Q[n]) : [];
+  restoreItems(room, qIds);
   if (room.state === 'q') {
     const mine = room.answers && room.answers[qi] && room.answers[qi][net.myId()];
     if (fresh && !mine) {
