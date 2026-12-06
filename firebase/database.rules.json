@@ -16,6 +16,12 @@
               ".write": "auth != null && auth.uid === $uid"
             }
           }
+        },
+        "state": {
+          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists()"
+        },
+        "qIndex": {
+          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists()"
         }
       }
     },

@@ -1123,11 +1123,17 @@ function totalsFrom(room, upto) {
 }
 const playersOf = (room, upto = 99) => { const t = totalsFrom(room, upto); return Object.entries(room.players || {}).map(([id, p]) => ({ id, nick: safeNick(p), avatar: p.avatar, total: t[id] || 0 })); };
 
+// Wer schaltet weiter? Der Gründer, oder wenn er nicht mehr im Raum ist, der nächste Spieler.
+function hostOf(room) {
+  const ps = room.players || {};
+  if (ps[room.host]) return room.host;
+  return Object.keys(ps).sort()[0] || room.host;
+}
 function onRoom(room) {
   if (!R) return;
   if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; net.setPresenceRoom(null); home(); return; }
   R.room = room;
-  const isHost = room.host === net.myId();
+  const isHost = hostOf(room) === net.myId();
   const key = `${room.state}:${room.qIndex}`;
   const fresh = key !== R.key; R.key = key;
   if (room.state === 'lobby') return lobby(room, isHost);
@@ -1140,7 +1146,7 @@ function onRoom(room) {
       G = { mode: 'group', qs: qIds, i: qi, items: R.items, stats: R.stats };
       ask();
     } else if (mine) waitScreen(room, qi);
-    if (isHost) hostCheck(room, qi);
+    if (isHost) hostCheck(room, qi); else backupCheck(room, qi);
     return;
   }
   if (room.state === 'r') { stopTimer(); if (fresh) groupReveal(room, qi, isHost, qIds); else updateRevealButtons(room, isHost); return; }
@@ -1209,6 +1215,20 @@ function hostCheck(room, qi) {
   }
 }
 
+// Ersatz, falls das Handy des Gründers schläft: Nach kurzer Wartezeit schaltet jeder Mitspieler selbst weiter.
+function backupCheck(room, qi) {
+  const ps = playersOf(room), ans = (room.answers && room.answers[qi]) || {};
+  const still = () => R && R.room && R.room.state === 'q' && +R.room.qIndex === qi;
+  if (ps.length && ps.every((p) => ans[p.id])) {
+    clearTimeout(R.backupAll);
+    R.backupAll = setTimeout(() => { if (still()) net.hostUpdate(R.code, { state: 'r' }).catch((e) => console.warn(e)); }, 3000);
+  }
+  if (R.backupFor !== qi) {
+    R.backupFor = qi; clearTimeout(R.backupT);
+    R.backupT = setTimeout(() => { if (still()) net.hostUpdate(R.code, { state: 'r' }).catch((e) => console.warn(e)); }, (SECONDS + 10) * 1000);
+  }
+}
+
 function groupReveal(room, qi, isHost, qIds) {
   const ps = playersOf(room, qi), ans = (room.answers && room.answers[qi]) || {};
   const q = Q[qIds[qi]];
@@ -1235,11 +1255,16 @@ function groupReveal(room, qi, isHost, qIds) {
     walk(a, r.t, dx, r.id === net.myId());
   });
   updateRevealButtons(room, isHost);
+  // Reagiert der Gründer nicht, darf nach 25 Sekunden jeder weiterschalten
+  clearTimeout(R.revT);
+  if (!isHost) R.revT = setTimeout(() => { if (R && R.room && R.room.state === 'r' && +R.room.qIndex === qi) { R.canSkip = qi; updateRevealButtons(R.room, false); } }, 25000);
 }
 function updateRevealButtons(room, isHost) {
   const box = $('#revBtn'); if (!box) return;
   const qi = +room.qIndex, last = qi + 1 >= (room.qIds || []).length;
-  box.innerHTML = isHost ? `<button class="btn" id="hostNext">${last ? 'Zum Endergebnis' : `Weiter zu Frage ${qi + 2}`}</button>`
+  const label = last ? 'Zum Endergebnis' : `Weiter zu Frage ${qi + 2}`;
+  box.innerHTML = isHost ? `<button class="btn" id="hostNext">${label}</button>`
+    : R.canSkip === qi ? `<p class="mute" style="margin:0 0 8px;text-align:center">Der Gründer reagiert gerade nicht.</p><button class="btn2" id="hostNext">${label}</button>`
     : '<p class="empty" style="text-align:center;margin:0"><span class="spin"></span>&nbsp; Der Gründer macht gleich weiter …</p>';
   const b = $('#hostNext');
   if (b) b.onclick = () => { b.disabled = true; net.hostUpdate(R.code, last ? { state: 'end' } : { state: 'q', qIndex: qi + 1 }); };
