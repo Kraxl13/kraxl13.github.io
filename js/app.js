@@ -1123,6 +1123,19 @@ function totalsFrom(room, upto) {
 }
 const playersOf = (room, upto = 99) => { const t = totalsFrom(room, upto); return Object.entries(room.players || {}).map(([id, p]) => ({ id, nick: safeNick(p), avatar: p.avatar, total: t[id] || 0 })); };
 
+// Schaltet die Seilschaft weiter. Schlägt das fehl, sieht man den Grund (statt still hängen zu bleiben).
+let lastAdvErr = 0;
+function advance(patch) {
+  if (!R) return Promise.resolve();
+  return net.hostUpdate(R.code, patch).catch((e) => {
+    console.warn('Weiterschalten fehlgeschlagen', e);
+    if (Date.now() - lastAdvErr > 4000) {
+      lastAdvErr = Date.now();
+      const c = String((e && (e.code || e.message)) || e);
+      toast(/permission/i.test(c) ? 'Firebase blockiert das Weiterschalten (Regeln prüfen!)' : 'Weiterschalten hat nicht geklappt: ' + c);
+    }
+  });
+}
 // Wer schaltet weiter? Der Gründer, oder wenn er nicht mehr im Raum ist, der nächste Spieler.
 function hostOf(room) {
   const ps = room.players || {};
@@ -1176,7 +1189,7 @@ function lobby(room, isHost) {
     if (e.target.closest('#cpLink')) copy(link, e.target.closest('#cpLink'));
     if (e.target.closest('[data-act="go"]')) {
       const qIds = pickQuestions(ROUND_QUESTIONS);
-      net.hostUpdate(R.code, { state: 'q', qIndex: 0, qIds, answers: null });
+      advance({ state: 'q', qIndex: 0, qIds, answers: null });
     }
   };
   if ($('#s-lobby').classList.contains('on') === false) show('s-lobby');
@@ -1185,7 +1198,7 @@ function lobby(room, isHost) {
 function groupAnswered(item) {
   R.items[G.i] = item;
   const total = R.items.reduce((a, b) => a + (b ? b.p : 0), 0);
-  net.sendAnswer(R.code, G.i, { a: item.a, t: item.t, p: item.p }).catch((e) => console.warn(e));
+  net.sendAnswer(R.code, G.i, { a: item.a, t: item.t, p: item.p });
   net.setMyTotal(R.code, total).catch(() => {});
   if (item.t >= 0) sfx.ok(item.t); else sfx.timeout();
   if (R.room) waitScreen(R.room, G.i);
@@ -1200,18 +1213,23 @@ function waitScreen(room, qi) {
     <p style="margin:0;font-size:18px">${done} von ${ps.length} haben geantwortet</p>
     <div class="row" style="flex-wrap:wrap;justify-content:center;gap:14px">${ps.map((p) => `<div style="text-align:center;opacity:${ans[p.id] ? 1 : .45}"><div style="width:40px;height:80px;margin:auto">${avatarSVG(p.avatar)}</div><small style="font-weight:700">${esc(p.nick)}</small></div>`).join('')}</div>
     <p class="mute"><span class="spin"></span>&nbsp; Gleich geht es los …</p>
-    <button class="btn2" data-act="leave" style="max-width:240px">Raum verlassen</button></div>`;
+    ${done >= ps.length && ps.length ? '<button class="btn" data-act="force" style="max-width:240px">Zur Auflösung</button>' : ''}
+    <button class="btn2" data-act="leave" style="max-width:240px">Raum verlassen</button>
+    <small class="mute" style="opacity:.7">Raum ${esc(R ? R.code : '')} · Frage ${qi + 1} · Status ${esc(room.state)} · ${hostOf(room) === net.myId() ? 'du schaltest weiter' : 'Gründer: ' + esc(safeNick((room.players || {})[hostOf(room)]))}</small></div>`;
   $$('#s-wait svg.avatar').forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
-  el.onclick = (e) => { if (e.target.closest('[data-act="leave"]')) leaveGroup(); };
+  el.onclick = (e) => {
+    if (e.target.closest('[data-act="leave"]')) leaveGroup();
+    if (e.target.closest('[data-act="force"]') && R && R.room && R.room.state === 'q') advance({ state: 'r' });
+  };
   if (!$('#s-wait').classList.contains('on')) { stopTimer(); show('s-wait'); }
 }
 
 function hostCheck(room, qi) {
   const ps = playersOf(room), ans = (room.answers && room.answers[qi]) || {};
-  if (ps.length && ps.every((p) => ans[p.id])) { clearTimeout(R.hostT); net.hostUpdate(R.code, { state: 'r' }); return; }
+  if (ps.length && ps.every((p) => ans[p.id])) { clearTimeout(R.hostT); advance({ state: 'r' }); return; }
   if (R.hostFor !== qi) {
     R.hostFor = qi; clearTimeout(R.hostT);
-    R.hostT = setTimeout(() => { if (R && R.room && R.room.state === 'q' && +R.room.qIndex === qi) net.hostUpdate(R.code, { state: 'r' }); }, (SECONDS + 4) * 1000);
+    R.hostT = setTimeout(() => { if (R && R.room && R.room.state === 'q' && +R.room.qIndex === qi) advance({ state: 'r' }); }, (SECONDS + 4) * 1000);
   }
 }
 
@@ -1221,11 +1239,11 @@ function backupCheck(room, qi) {
   const still = () => R && R.room && R.room.state === 'q' && +R.room.qIndex === qi;
   if (ps.length && ps.every((p) => ans[p.id])) {
     clearTimeout(R.backupAll);
-    R.backupAll = setTimeout(() => { if (still()) net.hostUpdate(R.code, { state: 'r' }).catch((e) => console.warn(e)); }, 3000);
+    R.backupAll = setTimeout(() => { if (still()) advance({ state: 'r' }); }, 3000);
   }
   if (R.backupFor !== qi) {
     R.backupFor = qi; clearTimeout(R.backupT);
-    R.backupT = setTimeout(() => { if (still()) net.hostUpdate(R.code, { state: 'r' }).catch((e) => console.warn(e)); }, (SECONDS + 10) * 1000);
+    R.backupT = setTimeout(() => { if (still()) advance({ state: 'r' }); }, (SECONDS + 10) * 1000);
   }
 }
 
@@ -1267,7 +1285,7 @@ function updateRevealButtons(room, isHost) {
     : R.canSkip === qi ? `<p class="mute" style="margin:0 0 8px;text-align:center">Der Gründer reagiert gerade nicht.</p><button class="btn2" id="hostNext">${label}</button>`
     : '<p class="empty" style="text-align:center;margin:0"><span class="spin"></span>&nbsp; Der Gründer macht gleich weiter …</p>';
   const b = $('#hostNext');
-  if (b) b.onclick = () => { b.disabled = true; net.hostUpdate(R.code, last ? { state: 'end' } : { state: 'q', qIndex: qi + 1 }); };
+  if (b) b.onclick = () => { b.disabled = true; advance(last ? { state: 'end' } : { state: 'q', qIndex: qi + 1 }); };
 }
 
 function groupEnd(room) {
