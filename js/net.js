@@ -1,6 +1,6 @@
 // Verbindung zu Firebase: anonyme Anmeldung, Spielerprofile (Firestore) und Live-Räume (Realtime Database).
 // Wenn Firebase nicht erreichbar ist, läuft das Spiel offline weiter (nur Solo, lokale Statistik).
-import { firebaseConfig } from './config.js?v=202612070021';
+import { firebaseConfig } from './config.js?v=202612070025';
 
 const V = '12.19.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
@@ -268,7 +268,7 @@ export async function loadReports() {
 // gifts/<id> = { to, coins, add: [figuren], remove: [figuren], at }. Nur Admins dürfen sie anlegen.
 export function sendGift(to, gift) {
   const { fs, store } = F;
-  return fs.addDoc(fs.collection(store, 'gifts'), { to, coins: gift.coins || 0, add: gift.add || [], remove: gift.remove || [], at: Date.now() });
+  return fs.addDoc(fs.collection(store, 'gifts'), { to, coins: gift.coins || 0, add: gift.add || [], remove: gift.remove || [], at: Date.now(), ...(gift.wipe ? { wipe: true } : {}) });
 }
 export function watchGifts(cb) {
   if (!uid) return () => {};
@@ -277,3 +277,15 @@ export function watchGifts(cb) {
     (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.warn('Geschenke:', e && e.code));
 }
 export const deleteGift = (id) => F.fs.deleteDoc(F.fs.doc(F.store, 'gifts', id)).catch(() => {});
+
+// Admin: Spielerdaten löschen (Profil, Freundschaften) und den Spieler beim nächsten Öffnen abmelden
+export async function deletePlayer(id) {
+  const { fs, store } = F;
+  await sendGift(id, { wipe: true });
+  await fs.deleteDoc(fs.doc(store, 'players', id));
+  for (const k of ['a', 'b']) {
+    const s = await fs.getDocs(fs.query(fs.collection(store, 'friends'), fs.where(k, '==', id)));
+    await Promise.all(s.docs.map((d) => fs.deleteDoc(d.ref).catch(() => {})));
+  }
+}
+export const deleteMe = () => (uid ? F.fs.deleteDoc(F.fs.doc(F.store, 'players', uid)).catch(() => {}) : Promise.resolve());

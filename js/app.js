@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070021';
-import { buildIndex, match, norm } from './match.js?v=202612070021';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070021';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612070021';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070021';
-import * as net from './net.js?v=202612070021';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070025';
+import { buildIndex, match, norm } from './match.js?v=202612070025';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070025';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612070025';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070025';
+import * as net from './net.js?v=202612070025';
 
 {
 // ---------- Hilfen ----------
@@ -878,6 +878,17 @@ function applyGifts(list) {
   try { done = JSON.parse(localStorage.getItem('gq-gifts')) || []; } catch (e) { /* egal */ }
   const s = me && me.stats; if (!s || !list.length) return;
   const msg = [];
+  // Konto vom Admin gelöscht: alles Lokale weg, abmelden
+  const wipe = list.find((g) => g.wipe);
+  if (wipe) {
+    (async () => {
+      await net.deleteGift(wipe.id); await net.deleteMe();
+      stopSocial(); forgetRoom(); clearProfile(); me = null; R = null; G = null; playersCache = { at: 0, list: [] };
+      try { await net.logout(); } catch (e) { console.warn(e); }
+      welcome(); toast('Dein Kraxl-Konto wurde vom Admin gelöscht.');
+    })();
+    return;
+  }
   for (const g of list) {
     if (done.includes(g.id)) { net.deleteGift(g.id); continue; }
     const c = Math.round(+g.coins || 0);
@@ -924,6 +935,7 @@ async function admin() {
           <div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(SKINS).map(([id, k]) => owned.includes(id)
             ? `<button class="mini warn" data-take="${id}" data-to="${esc(p.id)}">${esc(k.name)} wegnehmen</button>`
             : `<button class="mini dark" data-give="${id}" data-to="${esc(p.id)}">${esc(k.name)} schenken</button>`).join('')}</div>
+          <button class="mini warn" data-del="${esc(p.id)}" data-to="${esc(p.id)}" style="align-self:flex-start;margin-top:6px" ${p.id === net.myId() ? 'disabled' : ''}>🗑️ Konto löschen</button>
           ${owned.length ? `<small class="mute">„Wegnehmen“ gibt keine Münzen zurück. Für eine Rückerstattung danach noch Münzen geben (Preis: ${owned.map((o) => SKINS[o] ? `${SKINS[o].name} ${SKINS[o].price}` : '').join(', ')}).</small>` : ''}
         </div>` : ''}</div>`;
     }).join('')}</div>`;
@@ -935,6 +947,17 @@ async function admin() {
     const b = e.target.closest('[data-to]'); if (!b) return;
     const to = b.dataset.to, p = list.find((x) => x.id === to); if (!p) return;
     const st = p.stats || (p.stats = {});
+    if (b.dataset.del) {
+      if (to === net.myId()) return;
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = `Wirklich ${p.nick} löschen? Nochmal tippen`; return; }
+      b.disabled = true;
+      try {
+        await net.deletePlayer(to);
+        list = list.filter((x) => x.id !== to); playersCache = { at: 0, list: [] }; adminOpen = null;
+        toast(`${p.nick} wurde gelöscht.`);
+      } catch (err) { console.warn(err); toast('Löschen hat nicht geklappt. Sind die neuen Firestore-Regeln drin?'); }
+      render(); return;
+    }
     let gift = null, note = '';
     if (b.dataset.coins) { const n = +b.dataset.coins; gift = { coins: n }; st.coins = Math.max(0, (+st.coins || 0) + n); note = `${n > 0 ? '+' : ''}${n} Münzen an ${p.nick}`; }
     if (b.dataset.give) { gift = { add: [b.dataset.give] }; st.owned = [...(st.owned || []), b.dataset.give]; note = `${SKINS[b.dataset.give].name} an ${p.nick} geschenkt`; }
