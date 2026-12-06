@@ -143,5 +143,5 @@ function nachtkraxler() {
 </g>`;
 }
 export const SKINS = {
-  lukas: { name: 'Lukas', price: 25, desc: 'Dunkler Hoodie, glühende rote Augen und eine Limo für den Gipfel.', draw: nachtkraxler }
+  lukas: { name: 'Lukas', price: 25, desc: 'Flasche in der Hand und trotzdem genug Energie für die Spitze. Die roten Augen kommen vom Grinden.', draw: nachtkraxler }
 };
