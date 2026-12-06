@@ -40,3 +40,5 @@ Die Stufen entstehen aus einer Einschätzung von Hand, verbunden mit deutschen W
    - `ergaenzung_z_daten.py` (Pokémon, Städte) und `ergaenzung_z_woerter.py` (Berg-/Schnee-Wörter) sind automatisch erzeugt.
 2. Im Ordner `werkzeug` ausführen: `pip install wordfreq` und dann `python build.py`
 3. Die neue `data/fragen.json` hochladen.
+
+Vor jedem Hochladen von Code-Änderungen `python werkzeug/version.py` ausführen. Das setzt eine neue Versionsnummer, damit Browser keine alten Dateien verwenden.

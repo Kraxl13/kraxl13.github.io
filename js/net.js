@@ -1,6 +1,6 @@
 // Verbindung zu Firebase: anonyme Anmeldung, Spielerprofile (Firestore) und Live-Räume (Realtime Database).
 // Wenn Firebase nicht erreichbar ist, läuft das Spiel offline weiter (nur Solo, lokale Statistik).
-import { firebaseConfig } from './config.js';
+import { firebaseConfig } from './config.js?v=202612062251';
 
 const V = '12.19.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;

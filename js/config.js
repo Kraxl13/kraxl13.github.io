@@ -29,3 +29,4 @@ export const MOUNTAINS = [
   ['Matterhorn', 4478], ['Mont Blanc', 4806], ['Kilimandscharo', 5895], ['Denali', 6190],
   ['Aconcagua', 6961], ['K2', 8611], ['Everest', 8849]
 ];
+export const VERSION = '202612062251';

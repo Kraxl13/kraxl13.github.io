@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from './config.js';
-import { buildIndex, match, norm } from './match.js';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
-import { sfx, soundOn, toggleSound } from './sound.js';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
-import * as net from './net.js';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062251';
+import { buildIndex, match, norm } from './match.js?v=202612062251';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js?v=202612062251';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612062251';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js?v=202612062251';
+import * as net from './net.js?v=202612062251';
 
 {
 // ---------- Hilfen ----------
@@ -813,6 +813,7 @@ function logbook(p, other = false) {
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
       ? '<span>Du spielst auf diesem Gerät noch ohne Konto.</span><button class="btn2" data-act="secure">Neues Konto erstellen (Fortschritt bleibt)</button><button class="btn2" data-act="login">Mit bestehendem Konto anmelden</button><button class="btn2" data-act="logout">Abmelden</button>'
       : `<span>Angemeldet als <b>${esc(me.nick)}</b></span><button class="btn2" data-act="logout">Abmelden</button>`}</section>` : ''}
+    ${mine ? `<p class="mute" style="font-size:12px;text-align:center;margin:0">Kraxl-Version ${VERSION}</p>` : ''}
   </div>${nav(mine ? 'log' : other === 'friends' ? 'friends' : 'rank')}`;
   $('#lgAv svg', el).style.cssText = 'width:100%;height:100%';
   el.onclick = async (e) => {
@@ -1147,6 +1148,8 @@ function onRoom(room) {
   if (!room) { if (R.room) toast('Der Raum wurde geschlossen.'); R.unsub && R.unsub(); R = null; net.setPresenceRoom(null); home(); return; }
   R.room = room;
   const isHost = hostOf(room) === net.myId();
+  console.info('[Seilschaft]', `Raum ${R.code}`, `Status ${room.state}`, `Frage ${+room.qIndex + 1}`, `Gründer ${room.host}`, `schaltet weiter: ${hostOf(room)}`, `ich: ${net.myId()}`,
+    `Antworten: ${Object.keys((room.answers && room.answers[+room.qIndex]) || {}).length}/${Object.keys(room.players || {}).length}`);
   const key = `${room.state}:${room.qIndex}`;
   const fresh = key !== R.key; R.key = key;
   if (room.state === 'lobby') return lobby(room, isHost);
@@ -1215,7 +1218,7 @@ function waitScreen(room, qi) {
     <p class="mute"><span class="spin"></span>&nbsp; Gleich geht es los …</p>
     ${done >= ps.length && ps.length ? '<button class="btn" data-act="force" style="max-width:240px">Zur Auflösung</button>' : ''}
     <button class="btn2" data-act="leave" style="max-width:240px">Raum verlassen</button>
-    <small class="mute" style="opacity:.7">Raum ${esc(R ? R.code : '')} · Frage ${qi + 1} · Status ${esc(room.state)} · ${hostOf(room) === net.myId() ? 'du schaltest weiter' : 'Gründer: ' + esc(safeNick((room.players || {})[hostOf(room)]))}</small></div>`;
+    <small class="mute" style="opacity:.7">Version ${VERSION} · Raum ${esc(R ? R.code : '')} · Frage ${qi + 1} · Status ${esc(room.state)} · ${hostOf(room) === net.myId() ? 'du schaltest weiter' : 'Gründer: ' + esc(safeNick((room.players || {})[hostOf(room)]))}</small></div>`;
   $$('#s-wait svg.avatar').forEach((s) => { s.style.cssText = 'width:100%;height:100%'; });
   el.onclick = (e) => {
     if (e.target.closest('[data-act="leave"]')) leaveGroup();
