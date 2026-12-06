@@ -142,6 +142,48 @@ function nachtkraxler() {
   <rect class="mouth" x="0" y="0" width="0" height="0"/>
 </g>`;
 }
+function laudi() {
+  const hair = '#1C1717', hair2 = '#2E2626', skin = '#F2D3C2', cheek = '#E8908A', jacket = '#2D5FA0', jeans = '#2E3A55';
+  const g = '#5FA88E', o = '#F08A3C', b = '#3B6FB6', pk = '#E07A8A';
+  // Strickpulli mit Norweger-Muster: Reihen aus kleinen Pixeln
+  let knit = px(47, 96, 26, 46, g);
+  [[100, o], [106, b], [112, pk], [118, o], [124, b], [130, g], [136, o]].forEach(([y, c], r) => {
+    for (let x = 47 + (r % 2) * 3; x < 73; x += 6) knit += px(x, y, 3, 3, c);
+  });
+  return `<g shape-rendering="crispEdges">
+  <g class="lg l">${px(41, 142, 19, 80, jeans)}${px(41, 142, 3, 80, '#000', ' opacity=".2"')}${px(40, 222, 21, 9, '#F2F2F2')}${px(40, 231, 21, 3, '#B8BEC6')}</g>
+  <g class="lg r">${px(60, 142, 19, 80, jeans)}${px(76, 142, 3, 80, '#000', ' opacity=".2"')}${px(59, 222, 21, 9, '#F2F2F2')}${px(59, 231, 21, 3, '#B8BEC6')}</g>
+  <g class="am l">${px(27.5, 86, 14, 56, jacket)}${px(27.5, 86, 3, 56, '#000', ' opacity=".25"')}${px(27.5, 136, 14, 6, g)}${px(27.5, 142, 14, 8, skin)}</g>
+  ${px(41, 84, 38, 60, jacket)}${knit}${px(41, 140, 38, 4, '#244E85')}
+  ${px(40, 82, 40, 14, '#F2EFE6')}${px(44, 85, 32, 2, '#DAD6CB')}${px(44, 90, 32, 2, '#DAD6CB')}${px(64, 92, 10, 24, '#F2EFE6')}${px(64, 100, 10, 2, '#DAD6CB')}${px(64, 108, 10, 2, '#DAD6CB')}
+  <g class="am r">${px(78.5, 86, 14, 56, jacket)}${px(89.5, 86, 3, 56, '#000', ' opacity=".25"')}${px(78.5, 136, 14, 6, g)}${px(78.5, 142, 14, 8, skin)}</g>
+</g>
+<g class="hd" shape-rendering="crispEdges">
+  ${px(35, 42, 50, 50, hair)}${px(38, 42, 44, 4, hair2)}
+  ${face(['HHHHHHHH', 'HHHHHHHH', 'HSSHSSSH', 'HSSSSSSH', 'HRSSSSRH', 'HRMWWMRH', 'HSSMMSSH', 'HSSSSSSH'],
+    { H: hair, S: skin, R: cheek, M: '#B5474F', W: '#FFFFFF' })}
+  ${px(46, 62, 7, 2, '#3A2A2A')}${px(44, 64, 2, 2, '#3A2A2A')}${px(53, 64, 2, 2, '#3A2A2A')}${px(67, 62, 7, 2, '#3A2A2A')}${px(65, 64, 2, 2, '#3A2A2A')}${px(74, 64, 2, 2, '#3A2A2A')}
+  ${px(35, 88, 6, 6, hair)}${px(79, 88, 6, 6, hair)}
+  <rect class="mouth" x="0" y="0" width="0" height="0"/>
+</g>`;
+}
+// Weißes Auto (Seitenansicht, fährt nach rechts), viewBox 0 0 160 100, Räder stehen bei y = 96
+export function laudiCar() {
+  return `<g>
+  <path d="M12 84 L12 58 Q14 47 27 45 L45 23 Q51 16 63 16 L102 16 Q113 16 119 24 L134 44 Q150 46 154 57 L154 78 Q154 84 147 84 Z" fill="#F7F8FA" stroke="#8C96A3" stroke-width="2"/>
+  <path d="M49 27 Q53 21 61 21 L84 21 L84 44 L33 44 Z" fill="#2B3A4A"/>
+  <path d="M88 21 L102 21 Q109 21 113 27 L126 44 L88 44 Z" fill="#2B3A4A"/>
+  <g shape-rendering="crispEdges"><rect x="97" y="28" width="16" height="16" fill="#1C1717"/><rect x="100" y="32" width="11" height="12" fill="#F2D3C2"/><rect x="100" y="28" width="11" height="5" fill="#1C1717"/><rect x="104" y="36" width="2" height="2" fill="#3A2A2A"/><rect x="109" y="36" width="2" height="2" fill="#3A2A2A"/><rect x="104" y="40" width="7" height="2" fill="#B5474F"/></g>
+  <path d="M86 21 V82" stroke="#8C96A3" stroke-width="2"/><rect x="72" y="50" width="10" height="3" rx="1.5" fill="#8C96A3"/>
+  <path d="M12 72 H154" stroke="#C3CAD3" stroke-width="2"/>
+  <rect x="8" y="76" width="150" height="10" rx="5" fill="#2A2F36"/>
+  <path d="M146 52 L154 56 L154 62 L142 60 Z" fill="#F5E6A8" stroke="#8C96A3" stroke-width="1"/>
+  <rect x="12" y="52" width="6" height="10" rx="2" fill="#D7263D"/>
+  <g class="wheel"><circle cx="40" cy="84" r="14" fill="#1A1D21"/><circle cx="40" cy="84" r="7" fill="#C3CAD3"/><circle cx="40" cy="84" r="2.5" fill="#6B7888"/></g>
+  <g class="wheel"><circle cx="122" cy="84" r="14" fill="#1A1D21"/><circle cx="122" cy="84" r="7" fill="#C3CAD3"/><circle cx="122" cy="84" r="2.5" fill="#6B7888"/></g>
+</g>`;
+}
 export const SKINS = {
+  laudi: { name: 'Laudi', price: 35, desc: 'Fährt mit ihrem weißen Flitzer bis ganz nach oben. Wer braucht schon Wanderschuhe?', draw: laudi, ride: laudiCar },
   lukas: { name: 'Lukas', price: 25, desc: 'Flasche in der Hand und trotzdem genug Energie für die Spitze. Die roten Augen kommen vom Grinden.', draw: nachtkraxler }
 };

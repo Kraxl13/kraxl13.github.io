@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612062351';
-import { buildIndex, match, norm } from './match.js?v=202612062351';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612062351';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612062351';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612062351';
-import * as net from './net.js?v=202612062351';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION } from './config.js?v=202612070003';
+import { buildIndex, match, norm } from './match.js?v=202612070003';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070003';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612070003';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070003';
+import * as net from './net.js?v=202612070003';
 
 {
 // ---------- Hilfen ----------
@@ -107,11 +107,16 @@ function addActor(svg, cfg, label, x, y, isMe) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('transform', `translate(${x} ${y})`);
   const w = Math.max(24, label.length * 6.6 + 10);
-  g.innerHTML = `<svg x="-15" y="-60" width="30" height="60" viewBox="0 0 120 240" overflow="visible">${avatarInner(cfg)}</svg>
-    <rect x="${-w / 2}" y="-80" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
-    <text x="0" y="-68" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
+  const sk = SKINS[cleanAvatar(cfg).skin], ride = sk && sk.ride;
+  // Figuren mit Fahrzeug (z. B. Laudi) fahren statt zu laufen
+  const body = ride ? `<g class="ride"><svg x="-24" y="-30" width="48" height="30" viewBox="0 0 160 100" overflow="visible">${ride()}</svg></g>`
+    : `<svg x="-15" y="-60" width="30" height="60" viewBox="0 0 120 240" overflow="visible">${avatarInner(cfg)}</svg>`;
+  const ly = ride ? -50 : -80;
+  g.innerHTML = `${body}
+    <rect x="${-w / 2}" y="${ly}" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
+    <text x="0" y="${ly + 12}" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
   $('.actors', svg).appendChild(g);
-  return { g, x, y };
+  return { g, x, y, ride: !!ride };
 }
 function routeTo(t) {
   if (t < 0) return [START];
@@ -126,6 +131,7 @@ function walk(actor, t, dx = 0, withSound = true) {
     const place = (x, y) => { actor.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); actor.x = x; actor.y = y; };
     const end = () => {
       const [x, y] = pts[pts.length - 1]; place(x, y);
+      if (actor.ride) $('.ride', actor.g).removeAttribute('transform');
       if (t === 4) { pose(actor.g, 0, 150, -150); if (withSound) sfx.summit(); }
       else if (t < 0) { pose(actor.g, 0, 40, -40); actor.g.querySelector('.mouth')?.setAttribute('d', 'M55 61 Q60 57 65 61'); if (withSound) sfx.timeout(); }
       else { pose(actor.g, 0, 25, -25); if (withSound) sfx.ok(t); }
@@ -142,7 +148,12 @@ function walk(actor, t, dx = 0, withSound = true) {
       place(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
       const a = Math.sin(el / 1000 * 13) * 26;
       pose(actor.g, a, -a * 0.8, -a * 0.8);
-      if (withSound && el - lastStep > 300) { lastStep = el; sfx.step(); }
+      if (actor.ride) {
+        const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1];
+        const ang = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
+        $('.ride', actor.g).setAttribute('transform', `${dx < 0 ? 'scale(-1 1) ' : ''}rotate(${ang.toFixed(1)})`);
+      }
+      if (withSound && el - lastStep > (actor.ride ? 140 : 300)) { lastStep = el; if (actor.ride) sfx.motor(); else sfx.step(); }
       if (k < 1) requestAnimationFrame(frame); else end();
     };
     requestAnimationFrame(frame);
@@ -822,6 +833,7 @@ function shop() {
     return `<div class="skincard ${worn ? 'worn' : ''}">
       <div class="skinprev">${avatarSVG({ skin: id })}</div>
       <div class="skininfo"><b>${esc(k.name)}</b><small>${esc(k.desc)}</small>
+        ${k.ride ? `<div class="carprev"><svg viewBox="0 0 160 100">${k.ride()}</svg></div>` : ''}
         ${has ? (worn ? '<button class="btn2" data-skin-off="1">Ablegen</button>' : `<button class="btn" data-skin-on="${id}">Anziehen</button>`)
           : `<button class="btn ${can ? '' : 'poor'}" data-skin-buy="${id}">${COIN} ${k.price} · Kaufen</button>${can ? '' : `<small class="mute">Noch ${k.price - s.coins} Münzen</small>`}`}
         ${worn ? '<span class="tag ok">Angezogen ✓</span>' : has ? '<span class="tag">Gehört dir</span>' : ''}

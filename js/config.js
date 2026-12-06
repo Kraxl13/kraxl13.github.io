@@ -32,4 +32,4 @@ export const MOUNTAINS = [
   ['Aconcagua', 6961, 'Der höchste Berg Südamerikas'], ['K2', 8611, 'Der zweithöchste Berg der Welt'],
   ['Everest', 8849, 'Der höchste Berg der Welt!']
 ];
-export const VERSION = '202612062351';
+export const VERSION = '202612070003';
