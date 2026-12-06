@@ -1,6 +1,6 @@
 // Gipfelquiz: Spielablauf, Bildschirme, Seilschaft.
 import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS } from './config.js';
-import { buildIndex, match, samples } from './match.js';
+import { buildIndex, match } from './match.js';
 import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR } from './avatar.js';
 import { sfx, soundOn, toggleSound } from './sound.js';
 import { loadProfile, saveProfile, newProfile, applyRound, strengths, liveStreak, today } from './store.js';
@@ -381,13 +381,9 @@ function answered(entry) {
 }
 
 // ---------- Auflösung (Solo) ----------
-function tierList(qid, mineName, mineTier) {
-  const idx = IDX[qid];
-  return [4, 3, 2, 1, 0].map((t) => {
-    const ex = samples(idx, t, mineTier === t ? 3 : 4, mineName);
-    if (mineTier === t) ex.unshift(mineName);
-    return `<div class="tierrow ${mineTier === t ? 'me' : ''}"><span class="tdot" style="background:${TIERS[t].color}"></span><span style="flex:1;min-width:0"><b>${TIERS[t].name} · ${TIERS[t].pts}</b><div>${ex.map(esc).join(', ')}</div></span></div>`;
-  }).join('');
+// Höhenleiter: zeigt nur, auf welcher Stufe man gelandet ist (ohne Beispielantworten, damit nichts verraten wird)
+function tierLadder(mineTier) {
+  return [4, 3, 2, 1, 0].map((t) => `<div class="tierrow ${mineTier === t ? 'me' : ''}" style="${mineTier === t ? '' : 'opacity:.55'}"><span class="tdot" style="background:${TIERS[t].color}"></span><span style="flex:1"><b>${TIERS[t].name}</b></span><b>${TIERS[t].pts} P</b>${mineTier === t ? '<b style="margin-left:8px">← du</b>' : ''}</div>`).join('');
 }
 
 function reveal(item) {
@@ -405,7 +401,7 @@ function reveal(item) {
       <div style="text-align:right"><div class="disp" style="font-size:34px">+${item.p}</div><div class="mute" style="white-space:nowrap">+${fmt(toMeters(item.p))} m</div></div>
     </div>
     ${passed ? `<div class="note">Jetzt auf ${fmt(now)} m: ${esc(passed[0])} überholt!</div>` : ''}
-    <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht! Diese hätte es auch gegeben:' : 'Diese Antworten hätte es auch gegeben:'}</p>${tierList(qid, item.a, item.t)}</div>
+    <div><p class="mute" style="margin:0 0 4px;font-weight:600;font-size:14px">${item.t === 4 ? 'Höher geht es nicht!' : item.t < 0 ? 'Beim nächsten Mal klappt es!' : 'Hier bist du gelandet:'}</p>${tierLadder(item.t)}</div>
     <button class="btn" id="next" style="margin-top:auto">${G.i + 1 < G.qs.length ? 'Weiter' : 'Zum Ergebnis'}</button>
   </div>`;
   show('s-rev');
