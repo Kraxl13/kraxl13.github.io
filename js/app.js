@@ -18,6 +18,7 @@ const TMISS = { name: 'Verpasst', color: '#C5CED6', emoji: '❌', pts: 0 };
 const tierOf = (t) => (Number.isInteger(t) && t >= 0 && t <= 4 ? TIERS[t] : TMISS);
 
 let Q = [], IDX = [];
+const idxOf = (i) => IDX[i] || (IDX[i] = buildIndex(Q[i])); // Suchindex erst bei Bedarf bauen
 let me = null;          // eigenes Profil
 let isOnline = false;
 let G = null;           // laufende Runde
@@ -148,7 +149,7 @@ async function boot() {
   try {
     const res = await fetch('data/fragen.json', { cache: 'no-cache' });
     Q = await res.json();
-    IDX = Q.map(buildIndex);
+    IDX = [];
   } catch (e) {
     $('#s-load p').textContent = 'Die Fragen konnten nicht geladen werden. Bitte Seite neu laden.';
     return;
@@ -473,7 +474,7 @@ function altiSVG(meters) {
 }
 
 function ask() {
-  const qid = G.qs[G.i], q = Q[qid], idx = IDX[qid];
+  const qid = G.qs[G.i], q = Q[qid], idx = idxOf(qid);
   const pts = G.items.reduce((a, b) => a + b.p, 0);
   const el = $('#s-q');
   el.innerHTML = `
@@ -662,7 +663,7 @@ async function reportsScreen() {
   const byQ = new Map();
   for (const r of list) {
     const qid = +r.qid; if (!Q[qid] || typeof r.a !== 'string') continue;
-    const m = match(IDX[qid], r.a); if (m && m.entry) continue;           // wird inzwischen anerkannt
+    const m = match(idxOf(qid), r.a); if (m && m.entry) continue;           // wird inzwischen anerkannt
     const k = norm(r.a); if (!k) continue;
     if (!byQ.has(qid)) byQ.set(qid, new Map());
     const g = byQ.get(qid);

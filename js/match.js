@@ -77,7 +77,7 @@ export function match(idx, input) {
   if (fz) return fz;
   // Muster: z. B. „<irgendwas> putzen“ ist immer eine Aufgabe im Haushalt
   if (idx.pat) for (const v of vs) for (const verb of idx.pat.v) {
-    if (v.endsWith(verb) && v.length - verb.length >= 3) {
+    if (v.endsWith(verb) && v.length - verb.length >= 4) {
       const name = String(input).trim().replace(ARTICLE, '').replace(/\s+/g, ' ');
       return { entry: { name: name.charAt(0).toUpperCase() + name.slice(1), tier: idx.pat.t, pat: true } };
     }

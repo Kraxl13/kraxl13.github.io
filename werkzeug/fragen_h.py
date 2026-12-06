@@ -113,7 +113,7 @@ Frühstück machen@3, Abendessen machen|Abendessen kochen@3, Pausenbrot machen|B
 Pfandflaschen wegbringen|Pfand wegbringen@4, Altpapier wegbringen@4, Biomüll rausbringen@4, Auf Geschwister aufpassen|Babysitten@4, Käfig sauber machen|Käfig putzen@4, Aquarium sauber machen|Aquarium putzen@4
 Glühbirne wechseln|Lampe wechseln@4, Reparieren@4, Möbel aufbauen@4, Wände streichen|Streichen@4, Polieren@4, Kühlschrank abtauen|Gefrierschrank abtauen@4, Lüften@3, Heizung entlüften@4
 Gefrierschrank aufräumen@4, Kühlschrank auffüllen|Vorräte auffüllen@4, Fensterbank abwischen|Abwischen@3, Tisch abwischen@3, Arbeitsplatte abwischen@4, Mülleimer sauber machen@4
-~putzen|säubern|reinigen|sauber machen|abwischen|wischen|schrubben|polieren|entkalken|waschen|aufräumen|abstauben|fegen|kehren|ausräumen|einräumen|ausmisten|aufhängen|zusammenlegen|wechseln|gießen|füttern|reparieren|streichen|abtauen|staubsaugen|saugen@3
+~putzen|säubern|reinigen|sauber machen|abwischen|schrubben|polieren|entkalken|waschen|aufräumen|abstauben|fegen|ausräumen|einräumen|ausmisten|aufhängen|zusammenlegen|wechseln|gießen|füttern|reparieren|streichen|abtauen|staubsaugen|saugen@3
 """)
 
 q("Nenne eine Taste auf der Computertastatur.", "Informatik", """

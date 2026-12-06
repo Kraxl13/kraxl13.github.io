@@ -8,6 +8,13 @@ sys.path.insert(0, '.')
 ALL = []
 for f in sorted(glob.glob('fragen_*.py')):
     ALL += importlib.import_module(f[:-3]).Q
+# Ergänzungen: zusätzliche Antworten zu bestehenden Fragen (Standard-Stufe 4 = Gipfelkreuz)
+EXTRA = {}
+for f in sorted(glob.glob('ergaenzung_*.py')):
+    for qtext, txt in importlib.import_module(f[:-3]).ADD:
+        EXTRA.setdefault(qtext, []).append(txt)
+unknown = set(EXTRA) - {i['q'] for i in ALL}
+assert not unknown, f'Ergänzung zu unbekannter Frage: {unknown}'
 
 def norm(s):
     s = s.lower().replace('ä', 'ae').replace('ö', 'oe').replace('ü', 'ue').replace('ß', 'ss')
@@ -21,10 +28,14 @@ def wf_tier(p):
 out, report = [], []
 for qi, item in enumerate(ALL):
     entries, rejects, seen, pat = [], [], set(), None
-    for raw in [x.strip() for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', item['a'].strip()) if x.strip()]:
+    parts = [(x, False) for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', item['a'].strip())]
+    for txt in EXTRA.get(item['q'], []):
+        parts += [(x, True) for x in re.split(r'(?:[,\n]\s*|\s+(?=!))(?![^()]*\))', txt.strip())]
+    for raw, extra in [(x.strip(), e) for x, e in parts if x.strip()]:
         if raw.startswith('~'):  # Muster: <Ding> + eines dieser Verben zählt auch, wenn es nicht in der Liste steht
             verbs, t = raw[1:].rsplit('@', 1)
-            pat = {'v': sorted({norm(v) for v in verbs.split('|')}, key=len, reverse=True), 't': int(t)}
+            vs = {norm(v) for v in verbs.split('|')} | set(pat['v'] if pat else [])
+            pat = {'v': sorted(vs, key=lambda v: (-len(v), v)), 't': int(t)}
             continue
         if raw.startswith('!'):
             names, why = raw[1:].split('=', 1)
@@ -36,21 +47,35 @@ for qi, item in enumerate(ALL):
         aliases = [a.strip() for a in names.split('|') if a.strip()]
         keys = [norm(a) for a in aliases]
         if keys[0] in seen:
+            # Ergänzung zu einer vorhandenen Antwort: weitere Schreibweisen anhängen
+            if extra:
+                tgt = next(e for e in entries if keys[0] in e['keys'])
+                for a, k in zip(aliases, keys):
+                    if k not in seen: tgt['alias'].append(a); tgt['keys'].add(k); seen.add(k)
             continue
         seen.update(keys)
         z = max(zipf_frequency(a, 'de') for a in aliases)
-        entries.append({'name': aliases[0], 'alias': aliases[1:], 'manual': manual, 'z': z, 'multi': any(' ' in x or '-' in x for x in aliases)})
-    order = sorted(range(len(entries)), key=lambda i: -entries[i]['z'])
-    n = len(entries)
-    for rank, i in enumerate(order):
-        e = entries[i]
+        entries.append({'keys': set(keys), 'name': aliases[0], 'alias': aliases[1:], 'manual': manual, 'z': z, 'extra': extra, 'multi': any(' ' in x or '-' in x for x in aliases)})
+    base = [e for e in entries if not e['extra']]
+    order = sorted(range(len(base)), key=lambda i: -base[i]['z'])
+    n = len(base)
+    zs = sorted((e['z'] for e in base), reverse=True)
+    rankOf = {id(base[i]): r for r, i in enumerate(order)}
+    for e in entries:
+        # Ergänzungen werden an der Häufigkeitsverteilung der ursprünglichen Liste gemessen, damit sich alte Stufen nicht verschieben
+        rank = rankOf[id(e)] if not e['extra'] else sum(1 for z in zs if z > e['z'])
         w = wf_tier(rank / max(1, n - 1))
         man = e['manual'] if e['manual'] is not None else w
+        if e['extra'] and e['manual'] is None:
+            # Ergänzung ohne Handeinschätzung: Wortgruppen 3, sonst nach Häufigkeit, aber mindestens Gletscher
+            e['t'] = 3 if e['multi'] else max(2, w)
+            continue
         if e['multi']: w = man  # Wortgruppen sind in Häufigkeitslisten immer selten
         # Große Abweichung = meist ein mehrdeutiges Wort (z. B. Fluss "Aller"): dann zählt die Handeinschätzung
         e['t'] = man if abs(man - w) >= 3 else int(round(0.65 * man + 0.35 * w + 1e-9))
         if abs(man - w) >= 3:
             report.append(f"{item['q'][:28]:28} {e['name']:22} hand {man} / häufigkeit {w} -> {e['t']}")
+    entries.sort(key=lambda e: e['extra'])
     dist = [sum(1 for e in entries if e['t'] == t) for t in range(5)]
     out.append({'id': qi, 'q': item['q'], 'cat': item['cat'],
                 'a': [[e['name']] + e['alias'] + [e['t']] for e in entries],
