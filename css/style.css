@@ -124,7 +124,10 @@ button.rowbtn { all: unset; display: flex; align-items: center; gap: 10px; width
 .bars .tr i { display: block; height: 14px; border-radius: 7px; }
 .buch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .buch > div { border: 1.5px solid var(--red); border-radius: 10px; padding: 10px; background: #FFF8F9; }
-.buch b { display: block; font-size: 17px; }
+.buch b { display: block; font-size: 22px; }
+.buchsum { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.buchsum b { font-size: 34px; font-family: 'Barlow Condensed', Barlow, sans-serif; }
+.buchsum span { font-weight: 600; color: var(--mute); }
 .buch small { color: var(--mute); }
 .empty { background: var(--soft); border-radius: 12px; padding: 16px; color: var(--mute); }
 

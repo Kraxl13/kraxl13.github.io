@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612071148';
-import { buildIndex, match, norm } from './match.js?v=202612071148';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612071148';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612071148';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612071148';
-import * as net from './net.js?v=202612071148';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612071247';
+import { buildIndex, match, norm } from './match.js?v=202612071247';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612071247';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612071247';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612071247';
+import * as net from './net.js?v=202612071247';
 
 {
 // ---------- Hilfen ----------
@@ -1055,6 +1055,7 @@ async function rank() {
 }
 
 // ---------- Logbuch ----------
+const COIN_CROSS = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M10.5 2h3v6h6v3h-6v11h-3V11h-6V8h6z" fill="#1F2B3A"/></svg>';
 function logbook(p, other = false) {
   const s = { ...(p.stats || {}) }, mine = !other;
   if (other) ensureSocial();
@@ -1064,8 +1065,12 @@ function logbook(p, other = false) {
   const st = strengths({ cat: s.cat || {} });
   const best = s.best;
   const buch = Array.isArray(s.buch) ? s.buch : [];
+  // Nur zählen, welcher Bereich: die Antworten selbst werden nicht angezeigt
+  const catOf = {}; (Q || []).forEach((q) => { catOf[q.q] = q.cat; });
+  const byCat = {}; buch.forEach((b) => { const c = catOf[b.q] || 'Sonstiges'; byCat[c] = (byCat[c] || 0) + 1; });
+  const areas = Object.entries(byCat).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
+  const perlen = Math.max(+s.perlen || 0, buch.length);
   const dstr = (d) => { try { return new Date(d + 'T12:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
-  const short = (d) => { const m = String(d).match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? `${+m[2]}.${+m[1]}.` : String(d); };
   const el = $('#s-log');
   el.innerHTML = `
   <div class="sky pad row" style="gap:14px">
@@ -1095,9 +1100,9 @@ function logbook(p, other = false) {
     <section><h2 style="font-size:26px;margin-bottom:10px">Wo ${mine ? 'deine' : 'die'} Antworten landen</h2>
       ${totalA ? `<div class="bars">${[4, 3, 2, 1, 0, -1].map((t) => { const n = tiers[t < 0 ? 5 : t] || 0, pc = Math.round(n / totalA * 100); return `<div><b style="font-size:15px">${tierOf(t).name}</b><span class="tr"><i style="width:${pc}%;background:${tierOf(t).color}"></i></span><b style="text-align:right">${pc}%</b></div>`; }).join('')}</div>` : '<p class="empty">Noch keine Antworten.</p>'}
       ${st ? `<p style="margin:10px 0 0">Stärkstes Thema: <b>${esc(st.best)}</b> · Schwächstes: <b>${esc(st.worst)}</b></p>` : ''}</section>
-    <section><h2 style="font-size:26px">Gipfelbuch</h2><p class="mute" style="margin:2px 0 10px">Alle Gipfelkreuze, also die seltensten Antworten</p>
-      ${buch.length ? `<div class="buch" id="buch">${buch.slice(0, 8).map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('')}</div>
-      ${buch.length > 8 ? `<button class="btn2" id="allBuch" style="margin-top:10px">Alle ${buch.length} ansehen</button>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
+    <section><h2 style="font-size:26px">Gipfelbuch</h2><p class="mute" style="margin:2px 0 10px">Wie viele Gipfelkreuze ${mine ? 'du' : esc(p.nick)} in welchem Bereich geholt ${mine ? 'hast' : 'hat'}. Die Antworten bleiben geheim.</p>
+      ${perlen ? `<div class="buchsum">${COIN_CROSS}<b>${fmt(perlen)}</b><span>${perlen === 1 ? 'Gipfelkreuz' : 'Gipfelkreuze'}</span></div>
+      ${areas.length ? `<div class="buch">${areas.map(([c, n]) => `<div><b>${n}×</b><small>${esc(c)}</small></div>`).join('')}</div>` : ''}` : '<p class="empty">Noch kein Gipfelkreuz. Such nach den ganz seltenen Antworten!</p>'}</section>
     ${mine && isOnline ? '<button class="btn2" data-act="reports">Gemeldete Antworten ansehen</button>' : ''}
     ${mine && !isOnline ? '<section class="empty offline" style="display:flex;flex-direction:column;gap:10px"><span><b>⚠️ Offline:</b> Du spielst ohne Konto. Sobald du verbunden bist, kannst du ein Konto erstellen, dein Fortschritt bleibt.</span><button class="btn2" data-act="retry">Nochmal verbinden</button></section>' : ''}
     ${mine && isOnline ? `<section id="accBox" class="empty" style="display:flex;flex-direction:column;gap:10px">${net.account().anon
@@ -1122,10 +1127,6 @@ function logbook(p, other = false) {
       try { await net.logout(); } catch (e2) { console.warn(e2); }
       clearProfile(); me = null; playersCache = { at: 0, list: [] };
       welcome();
-    }
-    if (e.target.closest('#allBuch')) {
-      $('#buch', el).innerHTML = buch.map((b) => `<div><b>${esc(b.a)}</b><small>${esc(String(b.q).replace(/^Nenne (einen|eine|ein|die)\s*/, ''))} · ${esc(short(b.d))}</small></div>`).join('');
-      e.target.remove();
     }
   };
   show('s-log');
