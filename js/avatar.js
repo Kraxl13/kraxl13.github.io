@@ -183,6 +183,44 @@ export function laudiCar() {
   <g class="wheel"><circle cx="122" cy="84" r="14" fill="#1A1D21"/><circle cx="122" cy="84" r="7" fill="#C3CAD3"/><circle cx="122" cy="84" r="2.5" fill="#6B7888"/></g>
 </g>`;
 }
+function rasmus() {
+  const skin = '#F1C5AE', shade = '#D9A58C', hair = '#7A4A26', hair2 = '#5E3619', towel = '#FFFFFF', stripe = '#3E7CB1';
+  return `<g shape-rendering="crispEdges">
+  ${px(36, 66, 48, 26, hair2)}
+  <g class="lg l">${px(44, 150, 15, 72, skin)}${px(44, 150, 3, 72, shade)}${px(41, 222, 20, 6, stripe)}${px(41, 228, 20, 4, '#244E73')}</g>
+  <g class="lg r">${px(61, 150, 15, 72, skin)}${px(73, 150, 3, 72, shade)}${px(59, 222, 20, 6, stripe)}${px(59, 228, 20, 4, '#244E73')}</g>
+  <g class="am l">${px(27.5, 86, 14, 64, skin)}${px(27.5, 86, 3, 64, shade)}</g>
+  ${px(41, 84, 38, 50, skin)}${px(41, 84, 4, 50, shade)}
+  ${px(39, 130, 42, 48, towel)}${px(39, 130, 42, 4, '#E4E9EF')}${px(39, 162, 42, 4, stripe)}${px(39, 169, 42, 2, stripe)}${px(70, 132, 8, 44, '#E4E9EF')}${px(39, 130, 3, 48, '#000', ' opacity=".08"')}
+  <g class="am r">${px(78.5, 86, 14, 64, skin)}${px(89.5, 86, 3, 64, shade)}</g>
+</g>
+<g class="hd" shape-rendering="crispEdges">
+  ${px(38, 48, 44, 42, skin)}${px(36, 38, 48, 14, hair)}${px(35, 44, 5, 22, hair)}${px(80, 44, 5, 22, hair)}${px(35, 66, 5, 18, hair2)}${px(80, 66, 5, 18, hair2)}${px(48, 36, 26, 4, hair)}
+  ${face(['HHHHHHHH', 'HHSHHHSH', 'SDDSSDDS', 'SSESSESS', 'RSSSSSSR', 'SSBBBBSS', 'SSMMMMSS', 'SSSBBSSS'],
+    { H: hair, S: skin, D: hair2, E: '#2A1E16', R: '#E9A590', B: '#A8743F', M: '#9C3B35', W: '#fff' })}
+  <rect class="mouth" x="0" y="0" width="0" height="0"/>
+</g>`;
+}
+// Rasmus schwitzt sich in seiner Sauna-Hütte nach oben
+export function saunaHut() {
+  const wood = '#B9773E', wood2 = '#9A5F2D', dark = '#5B3517';
+  let planks = '';
+  for (let y = 40; y < 84; y += 8) planks += `<path d="M22 ${y} H138" stroke="${wood2}" stroke-width="1.5"/>`;
+  const head = `<g shape-rendering="crispEdges"><rect x="72" y="47" width="22" height="22" fill="#F1C5AE"/><rect x="70" y="43" width="26" height="7" fill="#7A4A26"/><rect x="69" y="47" width="4" height="16" fill="#7A4A26"/><rect x="93" y="47" width="4" height="16" fill="#7A4A26"/>
+    <rect x="77" y="54" width="3" height="3" fill="#2A1E16"/><rect x="86" y="54" width="3" height="3" fill="#2A1E16"/><rect x="77" y="61" width="12" height="2" fill="#A8743F"/><rect x="79" y="64" width="8" height="2" fill="#9C3B35"/>
+    <rect x="66" y="69" width="34" height="5" fill="#fff"/><rect x="66" y="72" width="34" height="2" fill="#3E7CB1"/></g>`;
+  return `<g>
+  <g class="steam"><circle cx="118" cy="2" r="6" fill="#fff"/><circle cx="123" cy="-6" r="8" fill="#fff"/><circle cx="114" cy="-12" r="7" fill="#fff"/></g>
+  <rect x="111" y="6" width="12" height="20" fill="#6B6F75"/><rect x="109" y="4" width="16" height="4" fill="#4D5157"/>
+  <rect x="20" y="30" width="120" height="56" fill="${wood}"/>${planks}
+  <path d="M12 34 L80 8 L148 34 Z" fill="${dark}"/><path d="M12 34 L80 8 L148 34" fill="none" stroke="#3E2410" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="64" y="42" width="38" height="34" rx="3" fill="#FFB347" stroke="${dark}" stroke-width="3"/>
+  <rect x="64" y="42" width="38" height="34" rx="3" fill="#FF7A1A" opacity=".25"/>${head}
+  <rect x="28" y="44" width="26" height="40" fill="${wood2}" stroke="${dark}" stroke-width="2"/><circle cx="49" cy="64" r="2" fill="#E8C36A"/>
+  <rect x="106" y="44" width="28" height="12" rx="2" fill="#F3E2C0" stroke="${dark}" stroke-width="1.5"/><text x="120" y="53.5" text-anchor="middle" font-size="7" font-weight="700" font-family="Barlow, sans-serif" fill="${dark}">SAUNA</text>
+  <rect x="14" y="86" width="132" height="5" rx="2.5" fill="${dark}"/><path d="M10 92 H150" stroke="#3E2410" stroke-width="4" stroke-linecap="round"/>
+</g>`;
+}
 function eyouel() {
   const skin = '#8A5A3C', shade = '#6E4630', hair = '#0D0D10', red = '#D7263D', red2 = '#A81C2E', jeans = '#B9C0C9';
   // Locken: kleine Pixel-Buckel rund um den Kopf
@@ -206,6 +244,7 @@ function eyouel() {
 }
 export const SKINS = {
   eyouel: { name: 'Eyouel', price: 25, desc: 'Speed', draw: eyouel, speed: true },
+  rasmus: { name: 'Rasmus', price: 35, desc: 'Kommt im Handtuch und bringt seine eigene Sauna mit. Oben angekommen ist er gut durchgeschwitzt.', draw: rasmus, ride: saunaHut, rideSound: 'steam' },
   laudi: { name: 'Laudi', price: 35, desc: 'Fährt mit ihrem weißen Flitzer bis ganz nach oben. Wer braucht schon Wanderschuhe?', draw: laudi, ride: laudiCar },
   lukas: { name: 'Lukas', price: 25, desc: 'Flasche in der Hand und trotzdem genug Energie für die Spitze. Die roten Augen kommen vom Grinden.', draw: nachtkraxler }
 };

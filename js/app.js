@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612071247';
-import { buildIndex, match, norm } from './match.js?v=202612071247';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612071247';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612071247';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612071247';
-import * as net from './net.js?v=202612071247';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612071423';
+import { buildIndex, match, norm } from './match.js?v=202612071423';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612071423';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612071423';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612071423';
+import * as net from './net.js?v=202612071423';
 
 {
 // ---------- Hilfen ----------
@@ -116,7 +116,7 @@ function addActor(svg, cfg, label, x, y, isMe) {
     <rect x="${-w / 2}" y="${ly}" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
     <text x="0" y="${ly + 12}" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
   $('.actors', svg).appendChild(g);
-  return { g, x, y, ride: !!ride, speed: !!(sk && sk.speed) };
+  return { g, x, y, ride: !!ride, rideSound: (sk && sk.rideSound) || 'motor', speed: !!(sk && sk.speed) };
 }
 // Effekte für den Sprint: Windstreifen, Nachbilder, Staubwolke
 function fxLayer(actor) { return actor.g.parentNode; }
@@ -190,7 +190,7 @@ function walk(actor, t, dx = 0, withSound = true) {
         const ang = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
         $('.ride', actor.g).setAttribute('transform', `${dx < 0 ? 'scale(-1 1) ' : ''}rotate(${ang.toFixed(1)})`);
       }
-      if (withSound && !fast && el - lastStep > (actor.ride ? 140 : 300)) { lastStep = el; if (actor.ride) sfx.motor(); else sfx.step(); }
+      if (withSound && !fast && el - lastStep > (actor.ride ? 140 : 300)) { lastStep = el; if (actor.ride) (sfx[actor.rideSound] || sfx.motor)(); else sfx.step(); }
       if (k < 1) requestAnimationFrame(frame); else end();
     };
     requestAnimationFrame(frame);

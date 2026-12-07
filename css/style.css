@@ -255,3 +255,10 @@ svg.coin { width: 22px; height: 22px; flex: none; display: inline-block; vertica
 @keyframes ghostFade { to { opacity: 0; } }
 .dust { opacity: .9; transform-box: fill-box; transform-origin: center; animation: dustPuff .7s ease-out forwards; }
 @keyframes dustPuff { to { opacity: 0; transform: translate(var(--dx), -8px) scale(2.2); } }
+
+/* Rasmus' Sauna: Dampf aus dem Schornstein */
+.steam circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: steamUp 1.8s ease-out infinite; }
+.steam circle:nth-child(2) { animation-delay: .6s; }
+.steam circle:nth-child(3) { animation-delay: 1.2s; }
+@keyframes steamUp { 0% { opacity: .85; transform: translate(0, 10px) scale(.5); } 100% { opacity: 0; transform: translate(6px, -18px) scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .steam circle { animation: none; opacity: .6; } }
