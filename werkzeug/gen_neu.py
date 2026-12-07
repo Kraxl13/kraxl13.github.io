@@ -59,6 +59,22 @@ def words(prefix, minlen):
         if len(out) >= 600:
             break
     return out
+# Paket 8: Orte mit „Bad“, „-burg“, „Sankt/San/Santa/Saint“ und „Groß/Grand/Great“
+DACH = {'DE', 'AT', 'CH'}
+cs = sorted((c for c in CITIES if c['countrycode'] in DACH and c['name'].startswith('Bad ')), key=lambda c: -c['population'])
+block('Nenne eine Stadt oder einen Ort, der mit „Bad“ beginnt.', [entry(c, 3 if c['population'] >= 20000 else 4) for c in cs])
+
+cs = sorted((c for c in CITIES if c['name'].endswith('burg') and ' ' not in c['name'] and (c['countrycode'] in DACH | {'LU', 'BE', 'NL', 'FR', 'ZA', 'RU', 'US'})), key=lambda c: -c['population'])
+block('Nenne eine Stadt, deren Name auf „-burg“ endet.', [entry(c, 3 if c['population'] >= 50000 else 4) for c in cs])
+
+SAINT = re.compile(r"^(Sankt|St\.|Saint|Sainte|San|Santa|Santo|São|Sant'|Sint|Santiago)[ \-]")
+cs = sorted((c for c in CITIES if SAINT.match(c['name']) and c['population'] >= 5000), key=lambda c: -c['population'])
+block('Nenne einen Ort, der mit „Sankt“, „Saint“, „San“, „Santa“ oder „São“ beginnt.', [entry(c, 3 if c['population'] >= 200000 else 4) for c in cs])
+
+GROSS = re.compile(r"(^|[ \-])(Groß|Gross|Grand|Grande|Great)([ \-]|$)|^Groß")
+cs = sorted((c for c in CITIES if GROSS.search(c['name']) and (c['countrycode'] in DACH or c['population'] >= 10000)), key=lambda c: -c['population'])
+block('Nenne einen Ort oder eine Sehenswürdigkeit mit „Groß“, „Grand“ oder „Great“ im Namen.', [entry(c, 3 if c['population'] >= 100000 else 4) for c in cs])
+
 block('Nenne ein Wort, das mit „Haus“ beginnt.', words('haus', 7))
 block('Nenne ein Wort, das mit „Sonne“ beginnt.', words('sonne', 8))
 

@@ -34,4 +34,4 @@ export const MOUNTAINS = [
 ];
 // Konten mit Admin-Bereich (Spielername in Kleinbuchstaben)
 export const ADMINS = ['emil13'];
-export const VERSION = '202612072102';
+export const VERSION = '202612072301';
