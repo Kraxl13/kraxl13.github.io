@@ -183,7 +183,29 @@ export function laudiCar() {
   <g class="wheel"><circle cx="122" cy="84" r="14" fill="#1A1D21"/><circle cx="122" cy="84" r="7" fill="#C3CAD3"/><circle cx="122" cy="84" r="2.5" fill="#6B7888"/></g>
 </g>`;
 }
+function eyouel() {
+  const skin = '#8A5A3C', shade = '#6E4630', hair = '#0D0D10', red = '#D7263D', red2 = '#A81C2E', jeans = '#B9C0C9';
+  // Locken: kleine Pixel-Buckel rund um den Kopf
+  let curls = '';
+  [[34, 38], [41, 34], [48, 37], [55, 33], [62, 36], [69, 33], [76, 37], [80, 41], [32, 46], [82, 49]].forEach(([x, y]) => { curls += px(x, y, 8, 8, hair); });
+  return `<g shape-rendering="crispEdges">
+  <g class="lg l">${px(41, 142, 19, 80, jeans)}${px(41, 142, 3, 80, '#000', ' opacity=".15"')}${px(40, 222, 21, 9, '#111')}${px(40, 231, 21, 3, '#444')}</g>
+  <g class="lg r">${px(60, 142, 19, 80, jeans)}${px(76, 142, 3, 80, '#000', ' opacity=".15"')}${px(59, 222, 21, 9, '#111')}${px(59, 231, 21, 3, '#444')}</g>
+  <g class="am l">${px(27.5, 86, 14, 22, red)}${px(27.5, 105, 14, 3, '#111')}${px(27.5, 108, 14, 42, skin)}${px(27.5, 108, 3, 42, shade)}</g>
+  ${px(41, 84, 38, 60, red)}${px(41, 84, 4, 60, red2)}${px(51, 84, 18, 4, '#111')}${px(55, 88, 10, 3, '#111')}
+  ${px(60, 96, 12, 12, '#fff')}<path d="M67 97 L62.5 103 L66 103 L64 107 L70 100.5 L66.5 100.5 L68.5 97 Z" fill="#111"/>
+  ${px(41, 138, 38, 6, '#111')}
+  <g class="am r">${px(78.5, 86, 14, 22, red)}${px(78.5, 105, 14, 3, '#111')}${px(78.5, 108, 14, 42, skin)}${px(89.5, 108, 3, 42, shade)}</g>
+</g>
+<g class="hd" shape-rendering="crispEdges">
+  ${px(38, 48, 44, 42, skin)}${px(36, 40, 48, 12, hair)}${px(36, 48, 5, 18, hair)}${px(79, 48, 5, 18, hair)}${curls}
+  ${face(['HHHHHHHH', 'HSSSSSSH', 'SDDSSDDS', 'SSESSESS', 'SSSSSSSS', 'SSSNNSSS', 'SSSMMSSS', 'SSSSSSSS'],
+    { H: hair, S: skin, D: '#1A1210', E: '#111', N: shade, M: '#5E2E24' })}
+  <rect class="mouth" x="0" y="0" width="0" height="0"/>
+</g>`;
+}
 export const SKINS = {
+  eyouel: { name: 'Eyouel', price: 25, desc: 'Speed', draw: eyouel, speed: true },
   laudi: { name: 'Laudi', price: 35, desc: 'Fährt mit ihrem weißen Flitzer bis ganz nach oben. Wer braucht schon Wanderschuhe?', draw: laudi, ride: laudiCar },
   lukas: { name: 'Lukas', price: 25, desc: 'Flasche in der Hand und trotzdem genug Energie für die Spitze. Die roten Augen kommen vom Grinden.', draw: nachtkraxler }
 };

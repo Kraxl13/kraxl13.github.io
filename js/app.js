@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612070030';
-import { buildIndex, match, norm } from './match.js?v=202612070030';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612070030';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612070030';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612070030';
-import * as net from './net.js?v=202612070030';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612071148';
+import { buildIndex, match, norm } from './match.js?v=202612071148';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612071148';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612071148';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612071148';
+import * as net from './net.js?v=202612071148';
 
 {
 // ---------- Hilfen ----------
@@ -110,13 +110,42 @@ function addActor(svg, cfg, label, x, y, isMe) {
   const sk = SKINS[cleanAvatar(cfg).skin], ride = sk && sk.ride;
   // Figuren mit Fahrzeug (z. B. Laudi) fahren statt zu laufen
   const body = ride ? `<g class="ride"><svg x="-24" y="-30" width="48" height="30" viewBox="0 0 160 100" overflow="visible">${ride()}</svg></g>`
-    : `<svg x="-15" y="-60" width="30" height="60" viewBox="0 0 120 240" overflow="visible">${avatarInner(cfg)}</svg>`;
+    : `<g class="body"><svg x="-15" y="-60" width="30" height="60" viewBox="0 0 120 240" overflow="visible">${avatarInner(cfg)}</svg></g>`;
   const ly = ride ? -50 : -80;
   g.innerHTML = `${body}
     <rect x="${-w / 2}" y="${ly}" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
     <text x="0" y="${ly + 12}" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
   $('.actors', svg).appendChild(g);
-  return { g, x, y, ride: !!ride };
+  return { g, x, y, ride: !!ride, speed: !!(sk && sk.speed) };
+}
+// Effekte für den Sprint: Windstreifen, Nachbilder, Staubwolke
+function fxLayer(actor) { return actor.g.parentNode; }
+function fxAdd(actor, html, ms) {
+  const layer = fxLayer(actor); if (!layer) return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = html; layer.insertBefore(g, actor.g);
+  setTimeout(() => g.remove(), ms);
+  return g;
+}
+function windFx(actor, dx, dy) {
+  const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  // Streifen zeigen nach hinten (gegen die Laufrichtung)
+  const lines = [-46, -30, -14].map((oy, k) => {
+    const sx = actor.x - ux * (10 + k * 4), sy = actor.y + oy + (Math.random() * 6 - 3);
+    const l = 22 + Math.random() * 18;
+    const d = `M${sx.toFixed(1)} ${sy.toFixed(1)} l${(-ux * l).toFixed(1)} ${(-uy * l).toFixed(1)}`, w = 2.6 - k * 0.5;
+    return `<path class="wind" d="${d}" stroke="#7F9BB3" stroke-width="${(w + 1.6).toFixed(1)}" stroke-linecap="round" opacity=".35"/><path class="wind" d="${d}" stroke="#fff" stroke-width="${w.toFixed(1)}" stroke-linecap="round"/>`;
+  }).join('');
+  fxAdd(actor, lines, 600);
+  if (Math.random() < 0.55) {
+    const ghost = $('.body', actor.g).cloneNode(true);
+    const g = fxAdd(actor, '', 350);
+    if (g) { g.setAttribute('class', 'ghost'); g.setAttribute('transform', `translate(${actor.x.toFixed(1)} ${actor.y.toFixed(1)})`); g.appendChild(ghost); }
+  }
+}
+function dust(actor, x, y) {
+  const puffs = Array.from({ length: 6 }, (_, k) => `<circle class="dust" cx="${(x + (k - 2.5) * 5).toFixed(1)}" cy="${(y - 2).toFixed(1)}" r="${3 + Math.random() * 3}" fill="#E8E2D4" style="--dx:${(k - 2.5) * 6}px"/>`).join('');
+  fxAdd(actor, puffs, 700);
 }
 function routeTo(t) {
   if (t < 0) return [START];
@@ -132,6 +161,7 @@ function walk(actor, t, dx = 0, withSound = true) {
     const end = () => {
       const [x, y] = pts[pts.length - 1]; place(x, y);
       if (actor.ride) $('.ride', actor.g).removeAttribute('transform');
+      if (actor.speed && !reduced) { $('.body', actor.g).removeAttribute('transform'); dust(actor, x, y); }
       if (t === 4) { pose(actor.g, 0, 150, -150); if (withSound) sfx.summit(); }
       else if (t < 0) { pose(actor.g, 0, 40, -40); actor.g.querySelector('.mouth')?.setAttribute('d', 'M55 61 Q60 57 65 61'); if (withSound) sfx.timeout(); }
       else { pose(actor.g, 0, 25, -25); if (withSound) sfx.ok(t); }
@@ -139,21 +169,28 @@ function walk(actor, t, dx = 0, withSound = true) {
     };
     place(...pts[0]);
     if (reduced || total < 1) return end();
-    const speed = 165, dur = total / speed * 1000, t0 = performance.now();
-    let lastStep = 0;
+    // Eyouel („Speed“): sprintet viermal so schnell und hinterlässt Wind
+    const fast = actor.speed, speed = fast ? 640 : 165, dur = total / speed * 1000, t0 = performance.now();
+    let lastStep = 0, lastFx = -999;
+    if (fast) { dust(actor, ...pts[0]); if (withSound) sfx.whoosh(); }
     const frame = (now) => {
       const el = now - t0; const k = Math.min(1, el / dur); let d = k * total, i = 0;
       while (i < segs.length - 1 && d > segs[i]) { d -= segs[i]; i++; }
       const f = segs[i] ? d / segs[i] : 1;
       place(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
-      const a = Math.sin(el / 1000 * 13) * 26;
+      const a = Math.sin(el / 1000 * (fast ? 34 : 13)) * (fast ? 40 : 26);
       pose(actor.g, a, -a * 0.8, -a * 0.8);
+      if (fast) {
+        const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1];
+        $('.body', actor.g).setAttribute('transform', `rotate(${dx < 0 ? -16 : 16} 0 -20)`);
+        if (el - lastFx > 45) { lastFx = el; windFx(actor, dx, dy); }
+      }
       if (actor.ride) {
         const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1];
         const ang = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
         $('.ride', actor.g).setAttribute('transform', `${dx < 0 ? 'scale(-1 1) ' : ''}rotate(${ang.toFixed(1)})`);
       }
-      if (withSound && el - lastStep > (actor.ride ? 140 : 300)) { lastStep = el; if (actor.ride) sfx.motor(); else sfx.step(); }
+      if (withSound && !fast && el - lastStep > (actor.ride ? 140 : 300)) { lastStep = el; if (actor.ride) sfx.motor(); else sfx.step(); }
       if (k < 1) requestAnimationFrame(frame); else end();
     };
     requestAnimationFrame(frame);

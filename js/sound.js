@@ -45,5 +45,6 @@ export const sfx = {
     if (big) [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5, 'triangle', 0.08, 1.7 + i * 0.14));
   },
   motor: () => { tone(70 + Math.random() * 12, 0.16, 'sawtooth', 0.035); tone(140 + Math.random() * 20, 0.1, 'square', 0.012); },
+  whoosh: () => { [900, 700, 520, 380, 260, 180].forEach((f, i) => tone(f, 0.07, 'triangle', 0.025, i * 0.035)); },
   timeout: () => { tone(330, 0.2, 'sine', 0.1); tone(247, 0.35, 'sine', 0.1, 0.18); }
 };
