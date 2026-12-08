@@ -242,7 +242,60 @@ function eyouel() {
   <rect class="mouth" x="0" y="0" width="0" height="0"/>
 </g>`;
 }
+// Zaziki: glatter, menschlicher Zeichenstil (keine Pixel). Gelenke wie beim normalen Avatar.
+function zaziki() {
+  const skin = '#F4D5C4', skin2 = '#E6BBA6', hair = '#9A7262', hair2 = '#7E5A4C', hairHi = '#B8907E';
+  const shirt = '#F8F9F7', fold = '#E2E6E2', green = '#1F8A44', jeans = '#A9BED3', jeans2 = '#8FA6BE', jeansHi = '#C6D5E3';
+  const leg = (x, flip) => `
+    <path d="M${x} 140 L${x + 17} 140 L${x + 18 + flip} 224 L${x - 2 + flip} 224 Z" fill="${jeans}"/>
+    <path d="M${x + 3} 150 Q${x + 6} 185 ${x + 3 + flip} 220" stroke="${jeansHi}" stroke-width="3" fill="none" opacity=".8"/>
+    <path d="M${x + 14} 146 L${x + 15 + flip} 222" stroke="${jeans2}" stroke-width="2" fill="none" opacity=".7"/>
+    <path d="M${x - 2 + flip} 221 H${x + 18 + flip}" stroke="${jeans2}" stroke-width="2"/>
+    <path d="M${x - 5 + flip} 230 Q${x - 5 + flip} 222 ${x + 4 + flip} 222 L${x + 16 + flip} 222 Q${x + 22 + flip} 223 ${x + 22 + flip} 230 Z" fill="#FAFAFA" stroke="#C9CDD2" stroke-width="1"/>
+    <rect x="${x - 6 + flip}" y="229" width="29" height="5" rx="2.5" fill="#B9BEC5"/>`;
+  return `
+<g class="lg l">${leg(43, -2)}</g>
+<g class="lg r">${leg(60, 2)}
+  <path d="M64 182 Q70 179 76 182 Q75 189 70 190 Q65 189 64 182Z" fill="${skin}"/>
+  <g stroke="#F4F6F8" stroke-width="1.3" stroke-linecap="round"><path d="M63 182 H77"/><path d="M63.5 185 H76.5"/><path d="M64 188 H76"/></g>
+</g>
+<path d="M55 64 H65 V82 Q60 85 55 82Z" fill="${skin2}"/>
+<g class="am l">
+  <path d="M30.5 92 Q30 100 31 140 Q34.5 143 38 140 Q39.5 100 39 92Z" fill="${skin}"/>
+  <path d="M27 92 Q28 84 38 82 L42 84 L42 108 Q35 110 28 106Z" fill="${shirt}" stroke="${fold}" stroke-width="1.2"/>
+  <ellipse cx="34.5" cy="145" rx="5" ry="6" fill="${skin}"/>
+</g>
+<path d="M38 86 Q44 79 54 78 Q60 82 66 78 Q76 79 82 86 L84 153 Q72 157 60 156 Q48 157 36 153 Z" fill="${shirt}"/>
+<path d="M44 100 Q46 126 42 151 M76 104 Q73 126 78 151 M54 118 Q57 136 52 154" stroke="${fold}" stroke-width="2" fill="none"/>
+<path d="M53.5 78.5 L60 91 L66.5 78.5" fill="none" stroke="${green}" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M54.8 78.8 L60 88.8 L65.2 78.8" fill="none" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+<path d="M66 102 L71 94 L74 98 L76 96 L80 102 Z" fill="${green}"/><path d="M69.6 96.2 L71 94 L72.4 96.2 Z" fill="#fff"/>
+<g class="am r">
+  <path d="M81 92 Q80.5 100 82 140 Q85.5 143 89 140 Q90 100 89.5 92Z" fill="${skin}"/>
+  <path d="M93 92 Q92 84 82 82 L78 84 L78 108 Q85 110 92 106Z" fill="${shirt}" stroke="${fold}" stroke-width="1.2"/>
+  <path d="M81.5 134 Q85.5 136.5 89.5 134" stroke="#C9CED6" stroke-width="2.2" fill="none"/>
+  <ellipse cx="85.5" cy="145" rx="5" ry="6" fill="${skin}"/>
+</g>
+<g class="hd">
+  <ellipse cx="60" cy="31" rx="10" ry="8" fill="${hair2}"/>
+  <path d="M41 50 Q40 30 60 29 Q80 30 79 50 Q79 62 76 66 L44 66 Q41 62 41 50Z" fill="${hair2}"/>
+  <ellipse cx="42.5" cy="54" rx="3.4" ry="4.6" fill="${skin}"/><ellipse cx="77.5" cy="54" rx="3.4" ry="4.6" fill="${skin}"/>
+  <path d="M42.5 58 V62 M77.5 58 V62" stroke="#C9A646" stroke-width="1"/><ellipse cx="42.5" cy="64" rx="2" ry="2.8" fill="${green}"/><ellipse cx="77.5" cy="64" rx="2" ry="2.8" fill="${green}"/>
+  <path d="M44 50 Q44 34 60 34 Q76 34 76 50 Q76 63 66 69 Q60 71 54 69 Q44 63 44 50Z" fill="${skin}"/>
+  <path d="M42.5 52 Q41 32 60 31 Q79 32 77.5 52 Q75 44 73 42 Q70 47 66 45 Q63 48 59 45 Q55 48 51 45 Q48 47 46 43 Q44 46 42.5 52Z" fill="${hair}"/>
+  <path d="M50 36 Q58 33 68 36" stroke="${hairHi}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M44.5 47 Q43.5 56 46 62" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M75.5 47 Q76.5 56 74 62" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M50.5 48.5 Q53.5 47.4 56.5 48.6 M63.5 48.6 Q66.5 47.4 69.5 48.5" stroke="${hair2}" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  <ellipse cx="53.5" cy="53" rx="1.8" ry="2.1" fill="#3B2A22"/><ellipse cx="66.5" cy="53" rx="1.8" ry="2.1" fill="#3B2A22"/>
+  <circle cx="54.1" cy="52.3" r=".6" fill="#fff"/><circle cx="67.1" cy="52.3" r=".6" fill="#fff"/>
+  <path d="M60 55 Q59 58.5 60.8 59" stroke="${skin2}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="50" cy="59" rx="3" ry="1.6" fill="#EE9D94" opacity=".35"/><ellipse cx="70" cy="59" rx="3" ry="1.6" fill="#EE9D94" opacity=".35"/>
+  <path class="mouth" d="M56 62 Q60.5 64.6 64.5 61.6" fill="none" stroke="#B2585A" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M54 72 Q60 75 66 72" stroke="#EDE3D2" stroke-width="3" fill="none"/><circle cx="60" cy="75.5" r="1.3" fill="#C9CED6"/>
+</g>`;
+}
 export const SKINS = {
+  zaziki: { name: 'Zaziki', price: 35, desc: 'Läuft nicht einfach hoch: Sie schlägt auf dem ganzen Weg Purzelbäume.', draw: zaziki, flip: true },
   eyouel: { name: 'Eyouel', price: 25, desc: 'Speed', draw: eyouel, speed: true },
   rasmus: { name: 'Rasmus', price: 35, desc: 'Kommt im Handtuch und bringt seine eigene Sauna mit. Oben angekommen ist er gut durchgeschwitzt.', draw: rasmus, ride: saunaHut, rideSound: 'steam' },
   laudi: { name: 'Laudi', price: 35, desc: 'Fährt mit ihrem weißen Flitzer bis ganz nach oben. Wer braucht schon Wanderschuhe?', draw: laudi, ride: laudiCar },

@@ -46,6 +46,7 @@ export const sfx = {
   },
   motor: () => { tone(70 + Math.random() * 12, 0.16, 'sawtooth', 0.035); tone(140 + Math.random() * 20, 0.1, 'square', 0.012); },
   steam: () => { tone(1800 + Math.random() * 900, 0.09, 'sawtooth', 0.008); tone(120 + Math.random() * 20, 0.12, 'triangle', 0.02, 0.02); },
+  flip: () => { [380, 520, 700, 940].forEach((f, i) => tone(f, 0.08, 'sine', 0.035, i * 0.05)); tone(220, 0.12, 'triangle', 0.04, 0.34); },
   whoosh: () => { [900, 700, 520, 380, 260, 180].forEach((f, i) => tone(f, 0.07, 'triangle', 0.025, i * 0.035)); },
   timeout: () => { tone(330, 0.2, 'sine', 0.1); tone(247, 0.35, 'sine', 0.1, 0.18); }
 };

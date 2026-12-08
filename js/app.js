@@ -1,10 +1,10 @@
 // Kraxl: Spielablauf, Bildschirme, Seilschaft.
-import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612080954';
-import { buildIndex, match, norm } from './match.js?v=202612080954';
-import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612080954';
-import { sfx, soundOn, toggleSound } from './sound.js?v=202612080954';
-import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612080954';
-import * as net from './net.js?v=202612080954';
+import { GAME_NAME, ROUND_QUESTIONS, SECONDS, TIERS, toMeters, MOUNTAINS, VERSION, ADMINS } from './config.js?v=202612081323';
+import { buildIndex, match, norm } from './match.js?v=202612081323';
+import { avatarSVG, avatarInner, pose, cleanAvatar, randomAvatar, OPTIONS, EDITOR_TABS, DEFAULT_AVATAR, SKINS } from './avatar.js?v=202612081323';
+import { sfx, soundOn, toggleSound } from './sound.js?v=202612081323';
+import { loadProfile, saveProfile, clearProfile, newProfile, applyRound, strengths, liveStreak, today, ensureCoins, COIN_PERLE, COIN_WIN } from './store.js?v=202612081323';
+import * as net from './net.js?v=202612081323';
 
 {
 // ---------- Hilfen ----------
@@ -116,7 +116,7 @@ function addActor(svg, cfg, label, x, y, isMe) {
     <rect x="${-w / 2}" y="${ly}" width="${w}" height="16" rx="4" fill="${isMe ? '#D7263D' : '#fff'}"/>
     <text x="0" y="${ly + 12}" text-anchor="middle" class="tag" fill="${isMe ? '#fff' : '#13263B'}">${esc(label)}</text>`;
   $('.actors', svg).appendChild(g);
-  return { g, x, y, ride: !!ride, rideSound: (sk && sk.rideSound) || 'motor', speed: !!(sk && sk.speed) };
+  return { g, x, y, ride: !!ride, rideSound: (sk && sk.rideSound) || 'motor', speed: !!(sk && sk.speed), flip: !!(sk && sk.flip) };
 }
 // Effekte für den Sprint: Windstreifen, Nachbilder, Staubwolke
 function fxLayer(actor) { return actor.g.parentNode; }
@@ -161,7 +161,7 @@ function walk(actor, t, dx = 0, withSound = true) {
     const end = () => {
       const [x, y] = pts[pts.length - 1]; place(x, y);
       if (actor.ride) $('.ride', actor.g).removeAttribute('transform');
-      if (actor.speed && !reduced) { $('.body', actor.g).removeAttribute('transform'); dust(actor, x, y); }
+      if ((actor.speed || actor.flip) && !reduced) { $('.body', actor.g).removeAttribute('transform'); dust(actor, x, y); }
       if (t === 4) { pose(actor.g, 0, 150, -150); if (withSound) sfx.summit(); }
       else if (t < 0) { pose(actor.g, 0, 40, -40); actor.g.querySelector('.mouth')?.setAttribute('d', 'M55 61 Q60 57 65 61'); if (withSound) sfx.timeout(); }
       else { pose(actor.g, 0, 25, -25); if (withSound) sfx.ok(t); }
@@ -180,6 +180,17 @@ function walk(actor, t, dx = 0, withSound = true) {
       place(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f);
       const a = Math.sin(el / 1000 * (fast ? 34 : 13)) * (fast ? 40 : 26);
       pose(actor.g, a, -a * 0.8, -a * 0.8);
+      // Zaziki: ein paar Schritte, dann ein Purzelbaum in Laufrichtung (Arme nach oben, kleiner Hüpfer)
+      if (actor.flip) {
+        const P = 1150, ROLL = 700, c = el % P, cyc = Math.floor(el / P);
+        const dir = pts[i + 1][0] - pts[i][0] < 0 ? -1 : 1, body = $('.body', actor.g);
+        if (c > P - ROLL) {
+          const q = (c - (P - ROLL)) / ROLL, e = q < 0.5 ? 2 * q * q : 1 - 2 * (1 - q) * (1 - q);
+          pose(actor.g, 0, 165, -165);
+          body.setAttribute('transform', `translate(0 ${(-9 * Math.sin(Math.PI * q)).toFixed(1)}) rotate(${(360 * e * dir).toFixed(1)} 0 -30)`);
+          if (actor.flipCyc !== cyc) { actor.flipCyc = cyc; if (withSound) sfx.flip(); }
+        } else if (body.hasAttribute('transform')) { body.removeAttribute('transform'); dust(actor, actor.x, actor.y); }
+      }
       if (fast) {
         const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1];
         $('.body', actor.g).setAttribute('transform', `rotate(${dx < 0 ? -16 : 16} 0 -20)`);
