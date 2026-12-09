@@ -1,5 +1,5 @@
 # Tagespaket 2026-12-09 (automatisch erstellt)
-# Geprüft: nein
+# Geprüft: ja (2026-12-09)
 Q = []
 def q(text, cat, answers): Q.append({"q": text, "cat": cat, "a": answers})
 
@@ -10,8 +10,8 @@ Gronkh|Erik Range@0, MontanaBlack|MontanaBlack88|Monte|Marcel Eris@0, Papaplatte
 Rewinside|Rewi@1, Unge|Ungespielt|Simon Unge@1, Zarbex@1, EliasN97|Elias Nerlich@1, Reved|RevedTV@1, BastiGHG|Basti GHG@1, Inscope21|Inscope21TV@2, Sidney|SidneyEweka|Sidney Eweka@1
 Mckytv|Mcky@2, Rezon|rezonFN@2, LetsHugo|LetsHugoTV@2, Letshe@2, Mahluna@2, DieDoni|Doni@2, xRohat|Rohat@2, NiklasWilson|Niklas Wilson@2, HoneyPuu@3, Vadeal@3
 Stegi@2, Lara Loft@2, Shlorox@3, PietSmiet|Piet Smiet@2, Rumathra@3, NoWay|NoWay4u@3, Dhalucard|Dhalu@3, Bonjwa@3, Pandorya@3, Gnu@3, Kunshikitty@3, AnniTheDuck|Anni the Duck@3
-KDRKitten@3, Willy@3, Filow@3, Reeze@3, Faister@3, Staiy@3, Shurjoka@3, Mexify@3, Zombey@3, Maudado@3, Eligella@3, Unsympathischtv|Unsympathisch TV@3, Domtendo@3
-Brammen@3, Rocket Beans|Rocket Beans TV|RBTV@2, Sarazar@3, GermanLetsPlay|GLP@3, Gamerbrother@3, NiekBeats@4, HeyStan@4, Fibii@4, RvNxMango@4, Taurin@4
+KDRKitten@3, Filow@3, Reeze@3, Faister@3, Staiy@3, Shurjoka@3, Mexify@3, Zombey@3, Maudado@3, Eligella@3, Unsympathischtv|Unsympathisch TV@3, Domtendo@3
+Brammen@3, Rocket Beans|Rocket Beans TV|RBTV@2, Sarazar@3, GermanLetsPlay|GLP@3, Gamerbrother@3, Paluten@2, Dner@3, RvNxMango@4
 !Kai Cenat|xQc|Ninja|Pokimane|IShowSpeed|Speed=Der Streamer ist nicht deutschsprachig sondern streamt auf Englisch.
 !Ibai|TheGrefg|Auronplay=Der Streamer streamt auf Spanisch.
 """)
@@ -50,7 +50,7 @@ Augen@1, Clown@1, Daumen runter@1, Hundert|100@1, Gebrochenes Herz@1, Party|Part
 Muskel|Bizeps@2, Ok-Hand|OK-Zeichen@2, Peace|Victory-Zeichen|Victory@2, Einhorn@2, Affe|Nichts-sehen-Affe@2, Rakete@2, Sonne@2, Regenbogen@2, Stern@2, Funkeln|Glitzer@3, Blitz@2
 Geist|Gespenst@2, Alien@2, Roboter@2, Teufel|Teufelchen@2, Engel@2, Nerd|Nerd-Smiley@2, Sonnenbrille|Cool-Smiley@2, Schlafender Smiley|Schlafen|Zzz@2, Denkender Smiley|Nachdenken@2
 Schreiender Smiley|Schockiert|Schrei@2, Zunge raus|Zunge@2, Augenrollen@2, Grimasse@3, Kotzender Smiley|Kotzen@3, Schwitzender Smiley|Schweiß@3, Umgedrehter Smiley|Kopfüber@3, Mondgesicht@4
-Blaues Herz|Schwarzes Herz|Gelbes Herz|Grünes Herz|Lila Herz|Weißes Herz|Oranges Herz@2, Pizza@2, Torte|Geburtstagstorte|Kuchen@2, Avocado@3, Banane@3, Apfel@3, Erdbeere@3, Aubergine@4, Pfirsich@4
+Blaues Herz|Schwarzes Herz|Gelbes Herz|Grünes Herz|Lila Herz|Weißes Herz|Oranges Herz@2, Pizza@2, Torte|Geburtstagstorte|Kuchen@2, Avocado@3, Banane@3, Apfel@3, Erdbeere@3
 Hund@2, Katze@2, Panda@3, Schildkröte@3, Schmetterling@3, Ziege@3, Schlange@3, Weltkugel|Erde@3, Mond@3, Wolke@3, Regenschirm@3, Schneemann@3, Weihnachtsbaum|Tannenbaum@3, Geschenk@2
 Luftballon|Ballon@3, Fußball@3, Pokal|Trophäe@3, Medaille@3, Krone@2, Diamant@3, Geldsack|Geldscheine|Geld@3, Handy@3, Kamera@4, Sanduhr@4, Glühbirne@3, Schloss@4, Schlüssel@4, Brief@4
 Kalender@4, Häkchen|Haken@2, Kreuz@3, Fragezeichen@3, Ausrufezeichen@3, Warnschild@4, Pfeil@3, Hand winkt|Winken|Winkende Hand@2, Sterne in den Augen|Starstruck@3, Party-Smiley|Feiernder Smiley@3
@@ -64,7 +64,7 @@ ASAP|As soon as possible@1, FYI|For your information@2, IMO|IMHO|In my opinion@2
 POV|Point of view@2, FOMO|Fear of missing out@2, TLDR|TL;DR@2, OOTD|Outfit of the day@3, GRWM|Get ready with me@3, IYKYK@3, ICYMI@4, FR|For real@3, JK|Just kidding@3, IKR@3
 OMW|On my way@3, TTYL@3, LMK|Let me know@3, HMU@4, WYD@3, SRY@3, CU|CYA|See you@2, GN|GN8|N8|Gute Nacht@2, GM|Guten Morgen@3, HBD|Happy Birthday@3, XOXO@3, HG|Herzliche Grüße@3
 VG|Viele Grüße@2, GLG|Ganz liebe Grüße@2, WB|Welcome back@2, OK|Okay@1, AKA@3, DIY|Do it yourself@3, FAQ@3, TBT|Throwback Thursday@4, ELI5@4, AMA|Ask me anything@4, OP@3, MVP@3
-GOAT|Greatest of all time@2, NPC@3, AFAIK@4, IIRC@4, BB|Bye bye@3, HF|Have fun@3, GL|Good luck@3, GLHF@3, WP|Well played@3, EZ@3, FTW|For the win@3, MMN|Meiner Meinung nach@4, KP|Kein Plan@2
+GOAT|Greatest of all time@2, NPC@3, AFAIK@4, IIRC@4, BB|Bye bye@3, HF|Have fun@3, GL|Good luck@3, GLHF@3, WP|Well played@3, EZ@3, FTW|For the win@3, MMN|Meiner Meinung nach@4, KP|Kein Plan@2, ILY|I love you@2, ILD|Ich liebe dich@2, OFC|Of course@3, GZ|Glückwunsch@3
 !Usw|bzw|zB|ca|etc=Das ist eine allgemeine Abkürzung und kein typisches Chat-Kürzel.
 !SMS|WLAN|USB=Das ist ein Technikbegriff und kein Chat-Kürzel.
 """)
@@ -92,7 +92,7 @@ Bad Guy@0, Birds of a Feather@0, Lovely@1, Ocean Eyes@1, What Was I Made For?|Wh
 Everything I Wanted@2, Therefore I Am@2, Lunch@2, Chihiro@2, Wildflower@2, Bury a Friend@2, You Should See Me in a Crown@2, Your Power@2, My Future@2, Idontwannabeyouanymore@3, Bellyache@3
 Copycat@3, Six Feet Under@3, Watch@3, Hostage@3, Party Favor@3, All the Good Girls Go to Hell@3, Ilomilo@3, Listen Before I Go@3, I Love You@3, Goodbye@3, My Boy@3, Come Out and Play@3
 Bored@3, Lost Cause@3, NDA@3, Getting Older@3, I Didn't Change My Number@3, Billie Bossa Nova@3, Halley's Comet@3, Skinny@3, The Greatest@3, L'Amour de ma vie@3, Blue@3, TV@3
-Not My Responsibility@4, Overheated@4, Goldwing@4, Male Fantasy@4, The Diner@4, Bittersuite@4, The 30th@4, &burn|Burn@4, 8@4, When I Was Older@4, Oxytocin@4, Guess@4, Lo Vas a Olvidar@4
+Not My Responsibility@4, Overheated@4, Goldwing@4, Male Fantasy@4, The Diner@4, Bittersuite@4, The 30th@4, &burn|Burn@4, 8@4, When I Was Older@4, Oxytocin@4, Guess@4, Lo Vas a Olvidar@4, Everybody Dies@4
 !When We All Fall Asleep Where Do We Go|Hit Me Hard and Soft|Don't Smile at Me|Dont Smile at Me=Das ist ein Album und kein einzelner Song.
 !Bad Romance|Shape of You|Blinding Lights|Flowers=Der Song ist nicht von Billie Eilish.
 """)
@@ -103,7 +103,7 @@ Le Sserafim@2, Ive@2, Itzy@2, TXT|Tomorrow X Together@2, Enhypen@2, Ateez@2, NCT
 (G)I-dle|G-Idle|I-dle@2, Babymonster@2, Illit@2, Jimin@2, V|Kim Taehyung|Taehyung@2, RM@2, Suga|Agust D@2, J-Hope@2, Jin@2, Jisoo@2, IU@2, G-Dragon@2, Taeyeon@3, Mamamoo@3
 Monsta X@3, Got7@3, Shinee@3, 2NE1@3, Super Junior@3, Riize@3, Zerobaseone|ZB1@3, Boynextdoor@3, TWS@3, Kiss of Life@3, Nmixx@3, Stayc@3, Kep1er@3, Fromis_9|Fromis 9@4
 Loona@3, Dreamcatcher@3, Treasure@3, iKON@3, Winner@4, Day6@3, The Boyz@3, P1Harmony@4, Xdinary Heroes@4, Wonder Girls@3, Kara@4, Apink@4, Oh My Girl@4, Everglow@4
-BoA@3, Rain@4, Sunmi@4, Chungha@4, Hwasa@4, Taemin@4, Zico@4, Somi|Jeon Somi@4, Baekhyun@4, HyunA@4, Hearts2Hearts@4, Meovv@4, AllDay Project@4, Cortis@4
+BoA@3, Rain@4, Sunmi@4, Chungha@4, Hwasa@4, Taemin@4, Zico@4, Somi|Jeon Somi@4, Baekhyun@4, HyunA@4, Hearts2Hearts@4, Meovv@4, AllDay Project@4, Cortis@4, TVXQ@3, 2PM@4, Sistar@4
 !Huntrix|HUNTR/X|Saja Boys=Das ist eine erfundene Band aus dem Film KPop Demon Hunters.
 !Babymetal|Yoasobi|Ado=Das ist J-Pop aus Japan und kein K-Pop.
 """)
@@ -175,14 +175,13 @@ Buchstabe O@3, Null@3, Kompass@4, Manege@4, Kuppel@4, Mandala@4, Rosette@4
 q("Nenne ein Tier, das fliegen kann – aber kein Vogel ist.", "Natur", """
 Fledermaus@0, Biene|Honigbiene@0, Fliege|Stubenfliege@0, Schmetterling@0, Mücke|Stechmücke|Moskito@0, Marienkäfer@1, Wespe@1, Hummel@1, Libelle@1, Motte|Nachtfalter@1, Käfer@1
 Hornisse@2, Maikäfer@2, Glühwürmchen|Leuchtkäfer@2, Heuschrecke|Grashüpfer@2, Flughund@2, Bremse|Pferdebremse@2, Fruchtfliege|Obstfliege|Taufliege@2, Schnake@2, Zitronenfalter@2
-Hirschkäfer@3, Junikäfer@3, Wanderheuschrecke@3, Geflügelte Ameise|Fliegende Ameise@3, Schwebfliege@3, Tsetsefliege@3, Florfliege@3, Eintagsfliege@3, Wildbiene@3, Wanze|Baumwanze|Stinkwanze@3
+Hirschkäfer@3, Junikäfer@3, Wanderheuschrecke@3, Ameise|Geflügelte Ameise|Fliegende Ameise@3, Schwebfliege@3, Tsetsefliege@3, Florfliege@3, Eintagsfliege@3, Wildbiene@3, Wanze|Baumwanze|Stinkwanze@3
 Zikade@3, Gottesanbeterin@3, Kakerlake|Schabe@3, Rosenkäfer@3, Kohlweißling@3, Tagpfauenauge@3, Admiral@3, Schwalbenschwanz@3, Monarchfalter@3, Taubenschwänzchen@3, Zwergfledermaus@3
 Vampirfledermaus@3, Flugsaurier|Pterosaurier|Pteranodon@3, Kriebelmücke@4, Gnitze@4, Köcherfliege@4, Steinfliege@4, Schlupfwespe@4, Holzwespe@4, Gallwespe@4, Kartoffelkäfer@4, Mistkäfer@4
 Bockkäfer@4, Prachtkäfer@4, Weichkäfer@4, Gelbrandkäfer@4, Kleiner Fuchs@4, Distelfalter@4, Seidenspinner@4, Abendsegler@4, Hufeisennase@4, Langohr|Braunes Langohr@4, Mausohr@4
 !Fliegender Fisch|Flugfisch|Flughörnchen|Flugdrache|Gleithörnchen|Flugfrosch|Kolugo|Gleitbeutler|Zuckergleiter=Dieses Tier gleitet nur und kann nicht aktiv fliegen.
 !Kolibri|Pinguin|Strauß|Adler|Taube|Papagei|Huhn=Das ist ein Vogel.
 !Drache|Pegasus|Phönix=Das ist ein Fabelwesen und kein echtes Tier.
-!Ameise=Nur Königinnen und Männchen fliegen zur Hochzeitszeit – die Arbeiterinnen nicht.
 """)
 
 q("Nenne etwas, das einen Bildschirm oder ein Display hat.", "Alltag", """
